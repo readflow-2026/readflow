@@ -28,20 +28,27 @@ jobs:
       - name: 准备 Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: 安装 SDK 组件
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" --sdk_root="$ANDROID_SDK_ROOT" || true
+          yes | sdkmanager --licenses > /dev/null || true
+
+      - name: 安装 Gradle 8.7
+        run: |
+          cd /tmp
+          curl -sSLo gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q gradle.zip -d /opt
+          echo "/opt/gradle-8.7/bin" >> "$GITHUB_PATH"
+
       - name: 把网页装进壳里
         run: |
           mkdir -p android/app/src/main/assets
           cp index.html android/app/src/main/assets/index.html
-          ls -l android/app/src/main/assets/
-
-      - name: 准备 Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.7'
+          ls -lh android/app/src/main/assets/
 
       - name: 构建 Debug APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace --info
 
       - name: 上传 APK
         uses: actions/upload-artifact@v4
