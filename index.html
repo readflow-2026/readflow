@@ -1505,7 +1505,7 @@ function tourCard(){
     '<li>书架里已经放了几本样书，点开就能读</li>' +
     '<li>阅读时<b>拖选一段文字</b>，会弹出「金句 / 重点 / 复制 / 写笔记」</li>' +
     '<li>书架顶部「第三端导入」可导入电子书和 Kindle 笔记</li>' +
-    '<li>「写点什么」可以写随笔，停手 0.7 秒自动保存</li>' +
+    '<li>书架顶部「✍️ 写作」可以写随笔，右边能取书里的句子，停手 0.7 秒自动保存</li>' +
     '<li>「设置」里可以换主题色、字号、字体粗细</li>' +
     '</ol></div>';
 }
@@ -1587,7 +1587,8 @@ function viewShelf(){
   let html = '<div class="page">' + pageHero('YOUR READING ROOM', '我的书架',
     '把书放进来，也把读过的痕迹留下来。阅读、摘录、笔记和导图，都在这一页开始。',
     '<button class="btn small" onclick="openImport()">＋ 导入书籍</button>' +
-    '<button class="btn small ghost" onclick="openInboxImport()">第三端导入</button>') + '</div>';
+    '<button class="btn small ghost" onclick="openInboxImport()">第三端导入</button>' +
+    '<button class="btn small ghost" onclick="setView(\'write\')">✍️ 写作</button>') + '</div>';
   html += '<div class="shelf-summary"><span><b>' + state.books.length + '</b>本藏书</span>' +
     '<span><b>' + reading + '</b>本在读</span><span><b>' + done + '</b>本读完</span>' +
     '<span><b>' + totalQuotes() + '</b>条摘录</span></div>';
@@ -4569,6 +4570,7 @@ function renderInboxList(){
   const box = $('#inboxList'); if(!box) return;
   if(!inboxPending.length){ box.innerHTML = ''; updateInboxFoot(); return; }
   const gs = buildInboxGroups();
+  if(inboxOpen[0] === undefined) inboxOpen[0] = true;
   const dupN = inboxPending.filter(x => x.dup).length;
   let html = '<div class="muted" style="font-size:calc(11px * var(--fs));margin:10px 0 4px">共 ' + inboxPending.length + ' 条 · ' + gs.length + ' 本' +
     (dupN ? '（' + dupN + ' 条已收录，置灰跳过）' : '') + '，勾选要留下的：</div>';
@@ -4631,9 +4633,12 @@ function updateInboxFoot(){
 
 function inboxRefreshPreview(){
   const el = $('#inboxPreview'); if(!el) return;
-  if(!inboxPending.length){ el.textContent = ''; return; }
-  const chosen = inboxPending.filter(x => x.chosen && !x.dup).length;
-  el.textContent = '已选 ' + chosen + ' 条';
+  if(!inboxPending.length){
+    const typed = (($('#inboxText') && $('#inboxText').value) || '').trim();
+    el.textContent = typed ? '点「导入选中的」解析这段文字' : '';
+    return;
+  }
+  el.textContent = '';
 }
 
 function doInboxImport(){
