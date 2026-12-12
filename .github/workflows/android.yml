@@ -69,12 +69,16 @@ jobs:
           tail -40 build.log
           exit $code
 
+      - name: 统一文件名
+        if: success()
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/ReadFlow-debug.apk
+
       - name: 上传 APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: ReadFlow-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/ReadFlow-debug.apk
           if-no-files-found: error
 
       - name: 发布到 apk-latest（固定下载地址）
@@ -86,6 +90,6 @@ jobs:
           body: |
             由 GitHub Actions 在每次 main 更新后自动构建。
             下载地址：https://github.com/readflow-2026/readflow/releases/latest/download/ReadFlow-debug.apk
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: android/app/build/outputs/apk/debug/ReadFlow-debug.apk
           prerelease: false
           make_latest: true
