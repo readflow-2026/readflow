@@ -656,6 +656,25 @@
   .write-mat-meta{display:block;margin-top:6px;font-size:calc(10px * var(--fs));color:var(--sub)}
   .write-mat-thought{display:block;margin-top:6px;font-size:calc(10.5px * var(--fs));color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:6px 8px}
   .write-mat-empty{color:var(--sub);font-size:calc(11.5px * var(--fs));text-align:center;padding:18px 0}
+/* ===== 开场动画 ===== */
+#intro{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(120% 90% at 50% 8%, #fffdf6 0%, var(--bg) 58%, var(--shell-bg) 100%);color:var(--ink);
+  transition:opacity .5s ease, transform .5s ease;overflow:hidden}
+#intro.gone{opacity:0;transform:translateY(-16px);pointer-events:none}
+#intro .i-mark{font-size:46px;line-height:1;animation:iPop .85s cubic-bezier(.2,.9,.2,1) both}
+#intro .i-name{font-size:31px;font-weight:700;letter-spacing:2.5px;margin-top:14px;animation:iUp .7s .12s both}
+#intro .i-sub{font-size:11px;color:var(--sub);letter-spacing:7px;margin-top:8px;animation:iUp .7s .26s both}
+#intro .i-lines{margin-top:36px;display:flex;flex-direction:column;gap:13px}
+#intro .i-line{font-size:calc(13px * var(--fs));color:var(--ink);display:flex;gap:10px;align-items:center;opacity:0;animation:iUp .65s both}
+#intro .i-line span:first-child{font-size:15px;line-height:1}
+#intro .i-bar{position:absolute;bottom:62px;width:124px;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+#intro .i-bar i{display:block;height:100%;width:0;background:var(--accent);animation:iBar 2.3s .2s ease-out both}
+#intro .i-skip{position:absolute;bottom:26px;right:22px;font-size:calc(11px * var(--fs));color:var(--sub);
+  background:none;border:none;cursor:pointer;font-family:inherit;padding:8px 10px}
+@keyframes iPop{from{opacity:0;transform:scale(.55) rotate(-8deg)}to{opacity:1;transform:none}}
+@keyframes iUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes iBar{to{width:100%}}
+@media (prefers-reduced-motion: reduce){#intro *{animation-duration:.01s !important;animation-delay:0s !important}}
 </style>
 <script src="https://static.cloudbase.net/cloudbase-js-sdk/3.11.2/cloudbase.full.js"></script>
 </head>
@@ -669,7 +688,8 @@
   <main id="app"></main>
 
   <nav class="tabbar" id="tabbar">
-    <button class="tab active" data-view="shelf"><b>📚</b>书架</button>
+    <button class="tab active" data-view="home"><b>🏠</b>首页</button>
+    <button class="tab" data-view="shelf"><b>📚</b>书架</button>
     <button class="tab" data-view="stats"><b>📊</b>统计</button>
     <button class="tab" data-view="profile"><b>👤</b>我的</button>
     <button class="tab" data-view="settings"><b>⚙️</b>设置</button>
@@ -802,6 +822,7 @@ function defaultSettings(){
     reduceMotion: false,
     loginCount: 0,
     tourDismissed: false,
+    introSeen: false,
     statsModules: STAT_MODULE_IDS.slice(),
     statModuleConfig: defaultStatModuleConfig()
   };
@@ -5209,7 +5230,9 @@ function viewSettings(){
     '<input type="file" id="fileBackup" accept=".json,application/json" style="display:none" onchange="importData(event)"></section>' +
     syncStrip() +
     '<section class="card"><h3>应用</h3><div class="setting-block"><div class="copy"><strong>安卓版下载</strong><span>APK 安装包，离线也能用</span></div>' +
-    '<a class="btn small ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="apk/ReadFlow-debug.apk" download="ReadFlow-debug.apk">下载 APK</a></div></section>' +
+    '<a class="btn small ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="apk/ReadFlow-debug.apk" download="ReadFlow-debug.apk">下载 APK</a></div>' +
+    '<div class="setting-block"><div class="copy"><strong>开场动画</strong><span>第一次打开时的介绍片段</span></div>' +
+    '<button class="btn small ghost" onclick="replayIntro()">重新播放</button></div></section>' +
     '<section class="card"><h3>工具与空间</h3><div class="tools-grid">' +
     '<button class="tool-btn" onclick="addSampleBooks()"><b>加载样书</b><span>加入几本示例书</span></button>' +
     '<button class="tool-btn" onclick="openDailyPicker()"><b>每日一句</b><span>换一句、管理句子库</span></button>' +
@@ -5389,6 +5412,38 @@ window.addEventListener('pagehide', () => {
 });
 
 /* ---------- 启动 ---------- */
+/* ---------- 开场动画 ---------- */
+let introTimer = null;
+function showIntro(){
+  const old = document.getElementById('intro'); if(old) old.remove();
+  const el = document.createElement('div');
+  el.id = 'intro';
+  el.innerHTML =
+    '<div class="i-mark">🪶</div>' +
+    '<div class="i-name">ReadFlow</div>' +
+    '<div class="i-sub">阅 读 流</div>' +
+    '<div class="i-lines">' +
+      '<div class="i-line" style="animation-delay:.55s"><span>✍️</span><span>划线即成摘录，想法跟着句子走</span></div>' +
+      '<div class="i-line" style="animation-delay:.85s"><span>📚</span><span>Kindle、微信读书、PDF 的笔记，都收进一处</span></div>' +
+      '<div class="i-line" style="animation-delay:1.15s"><span>🛠️</span><span>写作时，书里的句子伸手就能取</span></div>' +
+    '</div>' +
+    '<div class="i-bar"><i></i></div>' +
+    '<button class="i-skip" onclick="closeIntro()">跳过</button>';
+  el.addEventListener('click', e => { if(!e.target.classList.contains('i-skip')) closeIntro(); });
+  document.body.appendChild(el);
+  introTimer = setTimeout(closeIntro, state.settings.reduceMotion ? 1000 : 2700);
+}
+function closeIntro(){
+  if(introTimer){ clearTimeout(introTimer); introTimer = null; }
+  const el = document.getElementById('intro');
+  if(el){ el.classList.add('gone'); setTimeout(() => el.remove(), 520); }
+  if(state && state.settings && !state.settings.introSeen){ state.settings.introSeen = true; saveState(); }
+}
+function replayIntro(){
+  state.settings.introSeen = false;
+  showIntro();
+}
+
 (function boot(){
   if(!state) state = loadState();
   // 每次启动都回到首页，避免停在上次的「同步」页
@@ -5404,6 +5459,7 @@ window.addEventListener('pagehide', () => {
   applySettings();
   saveState();
   render();
+  if(!state.settings.introSeen) showIntro();
   cloudRestoreSession().then(ok => { if(ok) render(); });
 })();
 /* ===== [任务3] 导图可点/可折/可导出 · 摘录导出 MD · 金句卡出图 =====
