@@ -4183,32 +4183,63 @@ function inboxToBooks(){
   flash('整理成 ' + made + ' 本书，搬进去 ' + moved + ' 条笔记');
 }
 
+let inboxOpen = {};
+let inboxGroups = [];
+
+async function kindleAutoScan(showResult){
+  const st = $('#inboxKindleState');
+  const set = (t) => { if(st) st.textContent = t; };
+  if(!window.showDirectoryPicker){ set('这个浏览器不支持直接读 Kindle 目录，用下面的「选择文件」，或把文件拖进来。'); return; }
+  try{
+    const dir = await kdbGet('dir');
+    if(!dir){ set('第一次要先选一次 Kindle 目录，之后打开这个窗口会自动读。'); return; }
+    let perm = await dir.queryPermission({ mode: 'read' });
+    if(perm !== 'granted'){
+      set('上次的 Kindle 目录还在，但浏览器要你再允许一次：点上面「从 Kindle 读取」。');
+      return;
+    }
+    set('正在读 Kindle 里的笔记…');
+    const file = await kindleFindClippings(dir);
+    if(!file){ set('找到目录了，但里面没有 documents/My Clippings.txt。'); return; }
+    const text = inboxDecode(await file.arrayBuffer());
+    window.__kindleText = text;
+    if(!showResult){ set('Kindle 已就绪（点「导入笔记」自动读取）。'); return; }
+    const src = $('#inboxSource'); if(src && !src.value.trim()) src.value = 'Kindle';
+    set('已自动读取 Kindle：' + text.length + ' 字符');
+    inboxParseInto(text, 'Kindle', '');
+  }catch(e){
+    set('自动读取失败：' + ((e && e.message) ? e.message : e));
+  }
+}
+
 function openInboxImport(){
   openSheet('<div class="sheet-head"><h3>导入笔记</h3><button class="sheet-close" onclick="closeSheet()">×</button></div>' +
-    '<div class="muted" style="font-size:calc(11.5px * var(--fs));line-height:1.7;margin-bottom:10px">' +
-    'Kindle 接上电脑后点下面的按钮，图省事也可以直接把文件拖进来。<b>不用粘贴，也不用先建书。</b></div>' +
+    '<div id="inboxKindleState" class="muted" style="font-size:calc(11.5px * var(--fs));line-height:1.7;margin-bottom:10px">正在查找 Kindle…</div>' +
     '<div class="row" style="gap:8px;margin-bottom:10px">' +
       '<button class="btn" style="flex:1" onclick="kindleRead()">从 Kindle 读取</button>' +
       '<button class="btn ghost" style="flex:.8" onclick="kindleRead(true)">换一台/换目录</button>' +
     '</div>' +
-    '<div id="inboxDrop" style="border:1.5px dashed var(--line);border-radius:14px;padding:16px 14px;text-align:center;margin-bottom:12px">' +
+    '<div id="inboxDrop" style="border:1.5px dashed var(--line);border-radius:14px;padding:14px 12px;text-align:center;margin-bottom:12px">' +
       '<div style="font-size:calc(12.5px * var(--fs));margin-bottom:4px">或把文件拖到这里</div>' +
-      '<div class="muted" style="font-size:calc(11px * var(--fs));margin-bottom:10px">.txt / .md / .json / .csv · UTF-8 或 GBK 都能读</div>' +
+      '<div class="muted" style="font-size:calc(11px * var(--fs));margin-bottom:10px">.txt / .md / .json / .csv / .pdf / .docx · UTF-8 或 GBK 都能读</div>' +
       '<button class="btn plain" onclick="inboxPickFile()">选择文件</button>' +
       '<input type="file" id="inboxFile" accept=".txt,.md,.markdown,.json,.csv,.ris,.bib,.docx,.pdf,text/plain,application/json,application/pdf" multiple style="display:none" onchange="inboxOnFiles(this.files)">' +
     '</div>' +
-    '<div class="field"><label>书名（可选；Kindle 文件会自动读）</label><input type="text" id="inboxBook" placeholder="例如：古董局中局"></div>' +
+    '<div class="field"><label>书名（可选；Kindle 文件会自动读）</label><input type="text" id="inboxBook" placeholder="例如：古董局中局" oninput="renderInboxList()"></div>' +
     '<div class="field"><label>来源（可选）</label><input type="text" id="inboxSource" placeholder="例如：Kindle / 微信读书 / 手机备忘录"></div>' +
-    '<div class="field"><label>文件内容（也可以直接粘）</label><textarea id="inboxText" rows="4" placeholder="选文件后自动填在这里；也可以自己粘贴"></textarea></div>' +
+    '<div class="field"><label>文件内容（也可以直接贴）</label><textarea id="inboxText" rows="4" placeholder="把笔记粘到这里，或从 Kindle 读取、拖文件进来" oninput="inboxRefreshPreview()"></textarea></div>' +
+    '<div id="inboxPreview" class="muted" style="font-size:calc(11px * var(--fs));margin:6px 0"></div>' +
     '<div id="inboxList"></div>' +
-    '<div class="row" style="gap:8px;margin-top:10px"><button class="btn plain" style="flex:1" onclick="closeSheet()">取消</button>' +
-    '<button class="btn" style="flex:1.4" onclick="doInboxImport()">导入选中的</button></div>' +
-    '<div class="divider"></div><button class="btn ghost" style="width:100%" onclick="closeSheet();openScanSheet()">📷 纸条扫描（拍照识字）</button>' +
-    '<div class="muted" id="inboxPreview" style="font-size:calc(11px * var(--fs));margin-top:8px;line-height:1.7"></div>');
-  inboxRefreshPreview();
-  const t = $('#inboxText');
-  if(t){ t.addEventListener('input', inboxRefreshPreview); }
-  setTimeout(inboxBindDrop, 60);
+    '<div class="row" style="gap:8px;margin-top:12px;align-items:center">' +
+      '<button class="btn plain" onclick="inboxSelectAll(true)">全选</button>' +
+      '<button class="btn plain" onclick="inboxSelectAll(false)">全不选</button>' +
+      '<span id="inboxFootN" class="muted" style="flex:1;font-size:calc(11.5px * var(--fs))"></span>' +
+      '<button class="btn" id="inboxImportBtn" onclick="doInboxImport()">导入选中的</button>' +
+    '</div>');
+
+  inboxOpen = {}; inboxPending = [];
+  const st = $('#inboxKindleState'); if(st) st.textContent = '正在查找 Kindle…';
+  setTimeout(function(){ kindleAutoScan(true); }, 60);
 }
 
 function inboxBindDrop(){
@@ -4509,7 +4540,9 @@ let inboxPending = [];
 function inboxParseInto(raw, sourceLabel, bookHint){
   const parsed = parseAnyNotes(raw);
   if(!parsed.length){ flash('没解析出内容，换个文件或格式试试'); return; }
-  inboxPending = parsed.map((it, n) => Object.assign({}, it, { i: n, chosen: true, dup: inboxHas(it.text) }));
+  const autoPick = parsed.length <= 8;
+  inboxPending = parsed.map((it, n) => Object.assign({}, it, { i: n, chosen: autoPick, dup: inboxHas(it.text) }));
+  inboxOpen = { 0: true };
   const src = $('#inboxSource'); if(src && !src.value.trim() && sourceLabel) src.value = sourceLabel;
   const bk = $('#inboxBook'); if(bk && !bk.value.trim() && bookHint) bk.value = bookHint;
   renderInboxList();
@@ -4518,26 +4551,82 @@ function inboxParseInto(raw, sourceLabel, bookHint){
 
 function inboxToggle(i, v){ const it = inboxPending.find(x => x.i === i); if(it) it.chosen = !!v; }
 
+function buildInboxGroups(){
+  const bookTyped = (($('#inboxBook') && $('#inboxBook').value) || '').trim();
+  const map = new Map();
+  inboxPending.forEach(it => {
+    const k = it.book || bookTyped || '（未标注书名）';
+    if(!map.has(k)) map.set(k, []);
+    map.get(k).push(it);
+  });
+  inboxGroups = [];
+  let gi = 0;
+  map.forEach((items, book) => { inboxGroups.push({ gi: gi++, book: book, items: items }); });
+  return inboxGroups;
+}
+
 function renderInboxList(){
   const box = $('#inboxList'); if(!box) return;
-  if(!inboxPending.length){ box.innerHTML = ''; return; }
-  const groups = new Map();
-  const bookTyped = (($('#inboxBook') && $('#inboxBook').value) || '').trim();
-  inboxPending.forEach(it => { const k = it.book || bookTyped || '（未标注书名）'; if(!groups.has(k)) groups.set(k, []); groups.get(k).push(it); });
+  if(!inboxPending.length){ box.innerHTML = ''; updateInboxFoot(); return; }
+  const gs = buildInboxGroups();
   const dupN = inboxPending.filter(x => x.dup).length;
-  let html = '<div class="muted" style="font-size:calc(11px * var(--fs));margin:8px 0 6px">共 ' + inboxPending.length + ' 条' + (dupN ? '，其中 ' + dupN + ' 条已收录' : '') + '，勾选要留下的：</div>';
-  groups.forEach((items, book) => {
-    html += '<div style="margin:10px 0 4px;font-size:calc(12px * var(--fs))"><b>' + esc(book) + '</b> <span class="muted">' + items.length + ' 条</span></div>';
-    items.forEach(it => {
-      const dis = it.dup ? 'disabled' : '';
-      html += '<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:calc(12px * var(--fs));opacity:' + (it.dup ? '.45' : '1') + '">' +
-        '<input type="checkbox" ' + (it.chosen && !it.dup ? 'checked' : '') + ' ' + dis + ' style="margin-top:3px" onchange="inboxToggle(' + it.i + ',this.checked)">' +
-        '<span style="line-height:1.5">' + esc(cut(it.text, 70)) +
-        (it.date ? ' <span class="muted">' + it.date + '</span>' : '') +
-        (it.dup ? ' <span class="muted">已收录</span>' : '') + '</span></label>';
-    });
+  let html = '<div class="muted" style="font-size:calc(11px * var(--fs));margin:10px 0 4px">共 ' + inboxPending.length + ' 条 · ' + gs.length + ' 本' +
+    (dupN ? '（' + dupN + ' 条已收录，置灰跳过）' : '') + '，勾选要留下的：</div>';
+  gs.forEach(g => {
+    const usable = g.items.filter(x => !x.dup).length;
+    const chosenN = g.items.filter(x => x.chosen && !x.dup).length;
+    const all = usable > 0 && chosenN === usable;
+    const open = !!inboxOpen[g.gi];
+    html += '<div style="border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden;background:var(--card)">' +
+      '<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;cursor:pointer" onclick="inboxExpand(' + g.gi + ')">' +
+        '<input type="checkbox" ' + (all ? 'checked' : '') + ' style="margin:0" onclick="event.stopPropagation()" onchange="inboxToggleGroup(' + g.gi + ',this.checked)">' +
+        '<div style="flex:1;min-width:0;font-size:calc(12.5px * var(--fs))"><b>' + esc(cut(g.book, 26)) + '</b> <span class="muted" style="font-size:calc(11px * var(--fs))">' + g.items.length + ' 条' + (chosenN ? ' · 选 ' + chosenN : '') + '</span></div>' +
+        '<button class="btn plain" style="padding:3px 9px;font-size:calc(11.5px * var(--fs))" onclick="event.stopPropagation();inboxImportBook(' + g.gi + ')">整本导入</button>' +
+        '<span class="muted">' + (open ? '▾' : '▸') + '</span>' +
+      '</div>';
+    if(open){
+      html += '<div style="padding:2px 12px 10px">';
+      g.items.forEach(it => {
+        html += '<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:calc(12px * var(--fs));opacity:' + (it.dup ? '.45' : '1') + '">' +
+          '<input type="checkbox" ' + (it.chosen && !it.dup ? 'checked' : '') + (it.dup ? ' disabled' : '') + ' style="margin-top:3px" onchange="inboxToggle(' + it.i + ',this.checked)">' +
+          '<span style="line-height:1.5">' + esc(cut(it.text, 80)) +
+          (it.date ? ' <span class="muted">' + it.date + '</span>' : '') +
+          (it.loc ? ' <span class="muted">' + esc(cut(it.loc, 16)) + '</span>' : '') +
+          (it.dup ? ' <span class="muted">（已收录）</span>' : '') + '</span></label>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
   });
   box.innerHTML = html;
+  updateInboxFoot();
+}
+
+function inboxExpand(gi){ inboxOpen[gi] = !inboxOpen[gi]; renderInboxList(); }
+
+function inboxToggleGroup(gi, on){
+  const g = inboxGroups[gi]; if(!g) return;
+  g.items.forEach(it => { if(!it.dup) it.chosen = !!on; });
+  renderInboxList();
+}
+
+function inboxImportBook(gi){
+  const g = inboxGroups[gi]; if(!g) return;
+  inboxPending.forEach(it => { it.chosen = false; });
+  g.items.forEach(it => { if(!it.dup) it.chosen = true; });
+  renderInboxList();
+  doInboxImport();
+}
+
+function inboxSelectAll(on){
+  inboxPending.forEach(it => { if(!it.dup) it.chosen = !!on; });
+  renderInboxList();
+}
+
+function updateInboxFoot(){
+  const n = inboxPending.filter(x => x.chosen && !x.dup).length;
+  const el = $('#inboxFootN'); if(el) el.textContent = inboxPending.length ? ('已选 ' + n + ' 条') : '';
+  const b = $('#inboxImportBtn'); if(b) b.disabled = n === 0;
 }
 
 function inboxRefreshPreview(){
@@ -6451,6 +6540,8 @@ document.addEventListener('keydown', function(e){
   document.head.appendChild(st);
 })();
 /* ===== [分页与书签增强] 结束 ===== */
+
+setTimeout(function(){ try{ kindleAutoScan(false); }catch(e){} }, 1800);
 </script>
 </body>
 </html>
