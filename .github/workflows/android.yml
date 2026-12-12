@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -76,3 +76,16 @@ jobs:
           name: ReadFlow-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: 发布到 apk-latest（固定下载地址）
+        if: success() && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: ReadFlow 安卓版（自动构建）
+          body: |
+            由 GitHub Actions 在每次 main 更新后自动构建。
+            下载地址：https://github.com/readflow-2026/readflow/releases/latest/download/ReadFlow-debug.apk
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          prerelease: false
+          make_latest: true
