@@ -38,13 +38,17 @@
     flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
     padding:16px 18px 10px;
   }
-  .brand{font-weight:800; letter-spacing:.4px; font-size:calc(17px * var(--fs)); display:flex; align-items:center; gap:8px}
+  .topbar-left{display:flex; align-items:center; gap:8px; min-width:0}
+  .back-btn{flex:0 0 auto; width:30px; height:30px; border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:calc(17px * var(--fs)); line-height:1; cursor:pointer; display:none; align-items:center; justify-content:center; padding:0 0 2px; font-family:inherit}
+  .back-btn:hover{color:var(--accent); border-color:var(--accent)}
+  .back-btn:active{background:var(--accent-soft)}
+  .brand{font-weight:var(--fw-heavy); letter-spacing:.4px; font-size:calc(17px * var(--fs)); display:flex; align-items:center; gap:8px}
   .brand .logo{font-size:calc(20px * var(--fs))}
-  .badge{font-size:calc(11px * var(--fs)); color:var(--accent); background:var(--accent-soft); padding:4px 9px; border-radius:99px; font-weight:600}
+  .badge{font-size:calc(11px * var(--fs)); color:var(--accent); background:var(--accent-soft); padding:4px 9px; border-radius:99px; font-weight:var(--fw-md)}
   /* 主体 */
   #app{flex:1 1 auto; overflow-y:auto; overflow-x:hidden; padding:6px 18px 18px; scroll-behavior:smooth}
   #app::-webkit-scrollbar{width:0}
-  h2{font-size:calc(15px * var(--fs)); margin:18px 2px 10px; color:var(--sub); font-weight:600; letter-spacing:.5px}
+  h2{font-size:calc(15px * var(--fs)); margin:18px 2px 10px; color:var(--sub); font-weight:var(--fw-md); letter-spacing:.5px}
   /* 底部导航 */
   .tabbar{
     flex:0 0 auto; display:flex; justify-content:space-around; align-items:center;
@@ -57,7 +61,7 @@
     font-size:calc(10.5px * var(--fs)); color:var(--sub); display:flex; flex-direction:column; align-items:center; gap:3px;
     font-family:inherit; transition:.15s;
   }
-  .tab b{font-size:calc(18px * var(--fs)); line-height:1; font-weight:400; filter:grayscale(1); opacity:.55}
+  .tab b{font-size:calc(18px * var(--fs)); line-height:1; font-weight:var(--fw); filter:grayscale(1); opacity:.55}
   .tab.active{color:var(--accent); background:var(--accent-soft)}
   .tab.active b{filter:none; opacity:1}
   /* 卡片 */
@@ -78,7 +82,7 @@
   .between{display:flex; align-items:center; justify-content:space-between; gap:8px}
   button{font-family:inherit}
   .btn{
-    border:0; border-radius:12px; padding:10px 16px; font-size:calc(13px * var(--fs)); font-weight:600;
+    border:0; border-radius:12px; padding:10px 16px; font-size:calc(13px * var(--fs)); font-weight:var(--fw-md);
     background:var(--accent); color:#fff; cursor:pointer; transition:.15s;
   }
   .btn:active{transform:scale(.97)}
@@ -93,8 +97,8 @@
     border-radius:var(--radius); padding:18px 18px 16px; margin-bottom:14px;
     box-shadow:0 10px 26px rgba(47,109,79,.28);
   }
-  .daily .tag{font-size:calc(10.5px * var(--fs)); letter-spacing:2px; opacity:.75; font-weight:600}
-  .daily .q{font-size:calc(16px * var(--fs)); line-height:1.75; margin:10px 0 8px; font-weight:600}
+  .daily .tag{font-size:calc(10.5px * var(--fs)); letter-spacing:2px; opacity:.75; font-weight:var(--fw-md)}
+  .daily .q{font-size:calc(16px * var(--fs)); line-height:1.75; margin:10px 0 8px; font-weight:var(--fw-md)}
   .daily .src{font-size:calc(11.5px * var(--fs)); opacity:.7}
   /* 书架 */
   .book{
@@ -103,15 +107,15 @@
   }
   .cover{
     flex:0 0 50px; height:68px; border-radius:8px; display:flex; align-items:center; justify-content:center;
-    color:#fff; font-size:calc(20px * var(--fs)); font-weight:800; box-shadow:inset -6px 0 0 rgba(0,0,0,.13);
+    color:#fff; font-size:calc(20px * var(--fs)); font-weight:var(--fw-heavy); box-shadow:inset -6px 0 0 rgba(0,0,0,.13);
   }
   .book .info{flex:1; min-width:0}
-  .book .t{font-size:calc(14.5px * var(--fs)); font-weight:700; margin-bottom:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .book .t{font-size:calc(14.5px * var(--fs)); font-weight:var(--fw-bold); margin-bottom:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .bar{height:5px; background:#efe9dc; border-radius:99px; overflow:hidden; margin-top:9px}
   .bar > i{display:block; height:100%; background:var(--accent); border-radius:99px; transition:.3s}
   /* 阅读器 */
   .reader-head{position:sticky; top:0; background:var(--bg); padding:2px 0 10px; z-index:5}
-  .chapter-title{font-size:calc(19px * var(--fs)); font-weight:800; margin:14px 0 6px}
+  .chapter-title{font-size:calc(19px * var(--fs)); font-weight:var(--fw-heavy); margin:14px 0 6px}
   .prose{font-size:calc(16px * var(--fs)); line-height:2; letter-spacing:.3px; color:#3a352e}
   .prose p{margin:0 0 14px; cursor:text; padding:2px 0; border-radius:6px; transition:.15s}
   .prose p:hover{background:#fffaf0}
@@ -161,7 +165,7 @@
   @keyframes up{from{transform:translateY(60px); opacity:.4} to{transform:none; opacity:1}}
   .sheet h3{margin:0 0 14px; font-size:calc(16px * var(--fs))}
   .field{margin-bottom:12px}
-  .field label{display:block; font-size:calc(12px * var(--fs)); color:var(--sub); margin-bottom:6px; font-weight:600}
+  .field label{display:block; font-size:calc(12px * var(--fs)); color:var(--sub); margin-bottom:6px; font-weight:var(--fw-md)}
   /* 悬浮选择条 */
   #selbar{
     position:absolute; left:50%; bottom:calc(76px + env(safe-area-inset-bottom)); transform:translateX(-50%);
@@ -207,7 +211,7 @@
      ReadFlow 2.0 · 融合深页的摘录、统计、封面与字号能力
      ========================================================= */
   :root{
-    --fs:1; --fw:400; --mono:Consolas,"SFMono-Regular",monospace; --serif:"Songti SC",STSong,"Noto Serif SC",Georgia,serif;
+    --fs:1; --fw:400; --fw-md:600; --fw-bold:700; --fw-heavy:800; --mono:Consolas,"SFMono-Regular",monospace; --serif:"Songti SC",STSong,"Noto Serif SC",Georgia,serif;
     --accent-2:#3c8a63; --shell-bg:#eae3d6; --plain:#f1ece1;
   }
   html[data-theme="blue"]{
@@ -263,12 +267,12 @@
   .daily{background:linear-gradient(135deg,var(--accent),var(--accent-2));}
   .brand{letter-spacing:.2px;}
   .brand .brand-copy{display:flex; flex-direction:column; line-height:1.15;}
-  .brand .brand-copy small{font-size:calc(8.5px * var(--fs)); letter-spacing:1.8px; text-transform:uppercase; color:var(--sub); font-weight:600;}
+  .brand .brand-copy small{font-size:calc(8.5px * var(--fs)); letter-spacing:1.8px; text-transform:uppercase; color:var(--sub); font-weight:var(--fw-md);}
   .topbar{border-bottom:1px solid transparent;}
   .page{animation:fadein .28s ease;}
   @keyframes fadein{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
   .page-hero{display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin:2px 0 18px;}
-  .page-hero .eyebrow{font-family:var(--serif); font-size:calc(9px * var(--fs)); letter-spacing:2.6px; color:var(--accent); font-weight:700; text-transform:uppercase; margin-bottom:5px;}
+  .page-hero .eyebrow{font-family:var(--serif); font-size:calc(9px * var(--fs)); letter-spacing:2.6px; color:var(--accent); font-weight:var(--fw-bold); text-transform:uppercase; margin-bottom:5px;}
   .page-hero h1{font-family:var(--serif); font-size:calc(31px * var(--fs)); line-height:1.15; margin:0; letter-spacing:-.4px;}
   .page-hero p{margin:6px 0 0; color:var(--sub); font-size:calc(12px * var(--fs)); line-height:1.7; max-width:540px;}
   .page-actions{display:flex; gap:8px; flex-wrap:wrap; flex:0 0 auto;}
@@ -285,8 +289,8 @@
   .daily-card{position:relative; overflow:hidden; background:linear-gradient(135deg,var(--accent),var(--accent-2)); color:#fff; border-radius:22px; padding:20px 21px 17px; margin-bottom:18px; box-shadow:0 14px 30px rgba(35,75,70,.2); cursor:pointer;}
   .daily-card::after{content:""; position:absolute; width:180px; height:180px; border:1px solid rgba(255,255,255,.16); border-radius:50%; right:-60px; top:-70px;}
   .daily-card::before{content:""; position:absolute; width:100px; height:100px; border:1px solid rgba(255,255,255,.11); border-radius:50%; right:5px; top:-20px;}
-  .daily-card .tag{font-size:calc(9.5px * var(--fs)); letter-spacing:2.4px; opacity:.7; font-weight:700; position:relative;}
-  .daily-card .q{font-family:var(--serif); font-size:calc(18px * var(--fs)); line-height:1.75; margin:11px 0 9px; font-weight:600; position:relative; z-index:1;}
+  .daily-card .tag{font-size:calc(9.5px * var(--fs)); letter-spacing:2.4px; opacity:.7; font-weight:var(--fw-bold); position:relative;}
+  .daily-card .q{font-family:var(--serif); font-size:calc(18px * var(--fs)); line-height:1.75; margin:11px 0 9px; font-weight:var(--fw-md); position:relative; z-index:1;}
   .daily-card .src{font-size:calc(11px * var(--fs)); opacity:.72; position:relative;}
   .daily-card .hint{position:absolute; right:15px; bottom:12px; font-size:calc(9.5px * var(--fs)); opacity:.58; border:1px solid rgba(255,255,255,.25); padding:3px 7px; border-radius:99px;}
   .shelf-summary{display:flex; gap:18px; align-items:center; margin:0 2px 14px; color:var(--sub); font-size:calc(11.5px * var(--fs)); flex-wrap:wrap;}
@@ -298,13 +302,13 @@
   .search-box input:focus{border-color:var(--accent);}
   .status-chips{display:flex; gap:4px; padding:3px; border:1px solid var(--line); border-radius:10px; background:var(--card);}
   .status-chip{border:0; background:transparent; padding:7px 9px; border-radius:7px; font-size:calc(11px * var(--fs)); color:var(--sub); cursor:pointer;}
-  .status-chip.active{background:var(--accent-soft); color:var(--accent); font-weight:700;}
+  .status-chip.active{background:var(--accent-soft); color:var(--accent); font-weight:var(--fw-bold);}
   .book-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px;}
   .book-card{display:flex; gap:13px; padding:12px; border:1px solid var(--line); border-radius:16px; background:var(--card); box-shadow:var(--shadow); cursor:pointer; position:relative; transition:transform .18s, box-shadow .18s;}
   .book-card:hover{transform:translateY(-2px); box-shadow:0 14px 30px rgba(40,40,30,.11);}
   .book-card .cover-art{width:58px; height:82px; flex:0 0 58px; font-size:calc(20px * var(--fs)); border-radius:6px 9px 9px 6px;}
   .book-card .info{flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center;}
-  .book-card .t{font-size:calc(13.5px * var(--fs)); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:18px;}
+  .book-card .t{font-size:calc(13.5px * var(--fs)); font-weight:var(--fw-bold); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:18px;}
   .book-card .by{font-size:calc(10.5px * var(--fs)); color:var(--sub); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .book-card .bar{margin-top:9px; height:4px;}
   .book-card .meta{display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:5px; font-size:calc(9.5px * var(--fs)); color:var(--sub);}
@@ -313,7 +317,7 @@
   .status-pill{font-size:calc(9px * var(--fs)); padding:2px 6px; border-radius:99px; background:var(--accent-soft); color:var(--accent); white-space:nowrap;}
   .status-pill.wish{background:#fbe9d6; color:#a05b18;}
   .status-pill.done{background:#edf6ef; color:#2f6d4f;}
-  .cover-art{position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; color:#fff; font-family:var(--serif); font-weight:700; box-shadow:inset -5px 0 0 rgba(0,0,0,.12), 0 6px 14px rgba(30,40,60,.16); background:#163b66; border-radius:5px 8px 8px 5px;}
+  .cover-art{position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; color:#fff; font-family:var(--serif); font-weight:var(--fw-bold); box-shadow:inset -5px 0 0 rgba(0,0,0,.12), 0 6px 14px rgba(30,40,60,.16); background:#163b66; border-radius:5px 8px 8px 5px;}
   .cover-art::before,.cover-art::after{content:""; position:absolute; pointer-events:none;}
   .cover-art .mark{position:relative; z-index:2; transition:opacity .2s;}
   .cover-art .mini-brand{position:absolute; z-index:2; left:5px; top:5px; font-family:var(--sans); font-size:calc(4px * var(--fs)); letter-spacing:1px; text-transform:uppercase; opacity:.6;}
@@ -354,7 +358,7 @@
   .note-card:hover{box-shadow:var(--shadow); transform:translateY(-1px);}
   .note-card.point{border-left-color:#3c78b4;}
   .note-card.is-selected{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft);}
-  .note-card .note-kind{font-size:calc(9px * var(--fs)); letter-spacing:1px; color:var(--accent); font-weight:700; text-transform:uppercase;}
+  .note-card .note-kind{font-size:calc(9px * var(--fs)); letter-spacing:1px; color:var(--accent); font-weight:var(--fw-bold); text-transform:uppercase;}
 .note-meta{font-size:calc(10px * var(--fs)); color:var(--sub); letter-spacing:.2px; margin-top:3px; opacity:.85;}
   .note-card .note-quote{font-family:var(--serif); font-size:calc(13.5px * var(--fs)); line-height:1.75; margin:7px 0 6px; color:var(--ink);}
   .note-card .note-thought{margin:8px 0 2px; padding:8px 10px; border-radius:8px; background:var(--accent-soft); color:var(--ink); font-size:calc(11.5px * var(--fs)); line-height:1.7;}
@@ -366,7 +370,7 @@
   .note-selectable{padding-right:34px;}
   .note-empty{padding:44px 20px; text-align:center; color:var(--sub); font-size:calc(12px * var(--fs)); line-height:1.9;}
   .notes-batchbar{position:absolute; left:16px; right:16px; bottom:calc(76px + env(safe-area-inset-bottom)); z-index:42; background:#1f2a3d; color:#fff; border-radius:14px; padding:9px 11px; display:flex; align-items:center; gap:8px; box-shadow:0 14px 34px rgba(0,0,0,.28);}
-  .notes-batchbar .count{font-size:calc(11px * var(--fs)); font-weight:700; white-space:nowrap;}
+  .notes-batchbar .count{font-size:calc(11px * var(--fs)); font-weight:var(--fw-bold); white-space:nowrap;}
   .notes-batchbar .grow{flex:1;}
   .notes-batchbar button{border:0; border-radius:8px; padding:7px 9px; font-size:calc(10.5px * var(--fs)); background:rgba(255,255,255,.13); color:#fff; cursor:pointer; white-space:nowrap;}
   .notes-batchbar button.danger{background:#b84a54;}
@@ -410,7 +414,7 @@
   .tag-cloud span{color:var(--accent); background:var(--accent-soft); border-radius:99px; padding:4px 8px; font-size:calc(10px * var(--fs));}
   .stats-range{display:flex; gap:3px; border:1px solid var(--line); border-radius:8px; padding:2px; background:var(--card);}
   .stats-range button{border:0; background:transparent; color:var(--sub); padding:5px 8px; font-size:calc(10px * var(--fs)); border-radius:6px; cursor:pointer;}
-  .stats-range button.active{background:var(--accent-soft); color:var(--accent); font-weight:700;}
+  .stats-range button.active{background:var(--accent-soft); color:var(--accent); font-weight:var(--fw-bold);}
   .empty-stat{font-size:calc(11px * var(--fs)); color:var(--sub); padding:12px 0; line-height:1.7;}
 
   /* 我的 */
@@ -425,7 +429,7 @@
   .profile-metric span{font-size:calc(9.5px * var(--fs)); color:var(--sub);}
   .setting-block{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid var(--line);}
   .setting-block:first-of-type{border-top:0; padding-top:0;}
-  .setting-block .copy strong{display:block; font-size:calc(12px * var(--fs)); font-weight:700;}
+  .setting-block .copy strong{display:block; font-size:calc(12px * var(--fs)); font-weight:var(--fw-bold);}
   .setting-block .copy span{display:block; color:var(--sub); font-size:calc(10px * var(--fs)); margin-top:2px; line-height:1.5;}
   .setting-block .copy strong .pill{display:inline-block; width:auto; margin:0 0 0 5px; padding:2px 6px; color:var(--accent); background:var(--accent-soft); font-size:calc(9px * var(--fs)); vertical-align:1px;}
   .theme-row{display:flex; gap:5px; flex-wrap:wrap;}
@@ -444,12 +448,12 @@
   .weight-seg{display:inline-flex; gap:4px; background:var(--plain); border-radius:10px; padding:3px; border:1px solid var(--line);}
   .weight-seg button{border:0; background:transparent; color:var(--sub); border-radius:8px; padding:6px 13px; font-size:calc(11.5px * var(--fs)); cursor:pointer; font-family:inherit; min-width:46px; transition:background .15s,color .15s;}
   .weight-seg button:hover{color:var(--ink);}
-  .weight-seg button.active{background:var(--card); color:var(--accent); box-shadow:0 1px 3px rgba(0,0,0,.1); font-weight:600;}
+  .weight-seg button.active{background:var(--card); color:var(--accent); box-shadow:0 1px 3px rgba(0,0,0,.1); font-weight:var(--fw-md);}
   .fold{margin:14px 0; border:1px solid var(--line); border-radius:12px; background:var(--card); overflow:hidden;}
-  .fold summary{padding:11px 14px; cursor:pointer; font-size:calc(12.5px * var(--fs)); font-weight:600; color:var(--sub); list-style:none; display:flex; align-items:center; justify-content:space-between; gap:8px;}
+  .fold summary{padding:11px 14px; cursor:pointer; font-size:calc(12.5px * var(--fs)); font-weight:var(--fw-md); color:var(--sub); list-style:none; display:flex; align-items:center; justify-content:space-between; gap:8px;}
   .fold summary::-webkit-details-marker{display:none;}
-  .fold summary:after{content:'▾'; font-size:11px; color:var(--sub); transition:transform .2s;}
-  .fold[open] summary:after{transform:rotate(180deg);}
+  .fold summary:after{content:'展开'; font-size:calc(10.5px * var(--fs)); color:var(--accent); font-weight:var(--fw-md); flex:0 0 auto;}
+  .fold[open] summary:after{content:'收起';}
   .fold > *:not(summary){padding:0 12px;}
   .fold .qcard{margin:0 0 9px;}
   .font-readout{font-size:calc(9.5px * var(--fs)); color:var(--sub); font-family:var(--mono);}
@@ -529,7 +533,7 @@
   .stat-gear:hover{color:var(--accent); border-color:var(--accent); background:var(--accent-soft);}
   .stat-tabs{display:flex; gap:2px; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--surface-soft, var(--accent-soft));}
   .stat-tab{border:0; background:transparent; color:var(--sub); font-size:calc(9px * var(--fs)); padding:4px 6px; border-radius:5px; cursor:pointer;}
-  .stat-tab.active{background:var(--card); color:var(--accent); box-shadow:0 2px 6px rgba(20,50,100,.08); font-weight:700;}
+  .stat-tab.active{background:var(--card); color:var(--accent); box-shadow:0 2px 6px rgba(20,50,100,.08); font-weight:var(--fw-bold);}
   .stat-chart-head{display:flex; justify-content:space-between; align-items:center; gap:10px; color:var(--sub); font-size:calc(9.5px * var(--fs)); margin:4px 0 4px;}
   .stat-chart-head span:last-child{font-family:var(--serif); color:var(--ink); font-size:calc(12px * var(--fs));}
   .stat-bars{display:flex; align-items:flex-end; gap:3px; height:126px; overflow-x:auto; padding:7px 2px 0; scrollbar-width:thin;}
@@ -540,7 +544,7 @@
   .stat-period-detail{margin-top:11px; padding-top:9px; border-top:1px dashed var(--line);}
   .stat-period-kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-bottom:8px;}
   .stat-period-kpis span{display:flex; flex-direction:column; gap:1px; padding:6px 5px; border-radius:7px; background:var(--accent-soft); color:var(--sub); font-size:calc(8.5px * var(--fs));}
-  .stat-period-kpis b{font-family:var(--serif); color:var(--ink); font-size:calc(12px * var(--fs)); font-weight:600;}
+  .stat-period-kpis b{font-family:var(--serif); color:var(--ink); font-size:calc(12px * var(--fs)); font-weight:var(--fw-md);}
   .stat-quote-list{display:flex; flex-direction:column; gap:5px;}
   .stat-quote{display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:calc(10px * var(--fs)); line-height:1.5; color:var(--ink);}
   .stat-quote span{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
@@ -575,7 +579,7 @@
   .genre-legend{display:flex; flex-direction:column; gap:6px; min-width:0; flex:1;}
   .genre-legend span{display:flex; align-items:center; gap:5px; color:var(--sub); font-size:calc(9px * var(--fs)); min-width:0;}
   .genre-legend i{width:8px; height:8px; border-radius:50%; flex:0 0 8px;}
-  .genre-legend b{margin-left:auto; color:var(--ink); font-weight:600; font-size:calc(8.5px * var(--fs)); white-space:nowrap;}
+  .genre-legend b{margin-left:auto; color:var(--ink); font-weight:var(--fw-md); font-size:calc(8.5px * var(--fs)); white-space:nowrap;}
 
   .time-bars{display:flex; align-items:flex-end; gap:4px; height:130px; padding-top:10px;}
   .time-bar{flex:1; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px; min-width:0;}
@@ -590,7 +594,7 @@
   .thought-kpis b{font-family:var(--serif); color:var(--accent); font-size:calc(18px * var(--fs)); line-height:1.1;}
   .thought-longest{padding:9px 10px; border-left:2px solid var(--accent); background:var(--accent-soft); border-radius:0 7px 7px 0; color:var(--ink); font-family:var(--serif); font-size:calc(11px * var(--fs)); line-height:1.65; margin-bottom:9px;}
   .thought-longest em{display:block; margin-top:3px; color:var(--sub); font-family:var(--sans); font-size:calc(8.5px * var(--fs)); font-style:normal;}
-  .stat-subhead{font-size:calc(8.5px * var(--fs)); color:var(--sub); letter-spacing:.4px; margin:9px 0 5px; font-weight:600;}
+  .stat-subhead{font-size:calc(8.5px * var(--fs)); color:var(--sub); letter-spacing:.4px; margin:9px 0 5px; font-weight:var(--fw-md);}
   .day-stat-kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px;}
   .day-stat-kpis span{display:flex; flex-direction:column; gap:2px; padding:8px; border-radius:8px; background:var(--accent-soft); color:var(--sub); font-size:calc(8.5px * var(--fs));}
   .day-stat-kpis b{font-family:var(--serif); color:var(--ink); font-size:calc(14px * var(--fs));}
@@ -621,12 +625,12 @@
   }
   /* ===== 写作模块 ===== */
   .writing-item{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:10px; cursor:pointer; box-shadow:var(--shadow);}
-  .writing-item h3{margin:0 0 6px; font-size:calc(14.5px * var(--fs)); font-weight:700;}
+  .writing-item h3{margin:0 0 6px; font-size:calc(14.5px * var(--fs)); font-weight:var(--fw-bold);}
   .writing-item p{margin:0; font-size:calc(11.5px * var(--fs)); color:var(--sub); line-height:1.7; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
   .writing-item .meta{display:flex; justify-content:space-between; font-size:calc(10.5px * var(--fs)); color:var(--sub); margin-top:8px;}
   .writing-head{position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px; padding:6px 0 10px; background:var(--bg);}
   .writing-head .saved{flex:1; font-size:calc(11px * var(--fs)); color:var(--sub);}
-  .writing-title{width:100%; border:0; background:transparent; font-size:calc(20px * var(--fs)); font-weight:700; padding:6px 0; outline:none; color:var(--ink); font-family:inherit;}
+  .writing-title{width:100%; border:0; background:transparent; font-size:calc(20px * var(--fs)); font-weight:var(--fw-bold); padding:6px 0; outline:none; color:var(--ink); font-family:inherit;}
   .editor-toolbar{display:flex; flex-wrap:wrap; gap:4px; padding:6px 0 10px; border-bottom:1px solid var(--line); margin-bottom:10px;}
   .editor-toolbar button{min-width:32px; height:32px; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:8px; font-size:calc(12px * var(--fs)); cursor:pointer; padding:0 8px;}
   .editor-toolbar button:active{background:var(--accent-soft);}
@@ -643,12 +647,12 @@
   @media(max-width:900px){.write-split{grid-template-columns:1fr}}
   .write-mat{margin:14px 0 4px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;box-shadow:var(--shadow)}
   @media(min-width:901px){.write-mat{margin:6px 0 0}}
-  .write-mat-head{font-size:calc(12.5px * var(--fs));font-weight:700;color:var(--ink);display:flex;gap:6px;align-items:baseline;margin-bottom:8px}
-  .write-mat-head small{font-weight:400;color:var(--sub)}
+  .write-mat-head{font-size:calc(12.5px * var(--fs));font-weight:var(--fw-bold);color:var(--ink);display:flex;gap:6px;align-items:baseline;margin-bottom:8px}
+  .write-mat-head small{font-weight:var(--fw);color:var(--sub)}
   .write-mat-search{width:100%;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:calc(12px * var(--fs));background:#fffefb;outline:none;margin-bottom:8px}
   .write-mat-tabs{display:flex;gap:8px;margin-bottom:10px}
   .write-mat-tab{border:1px solid var(--line);background:#fffefb;color:var(--sub);border-radius:999px;padding:5px 12px;font-size:calc(11px * var(--fs));cursor:pointer}
-  .write-mat-tab.on{background:var(--accent-soft);color:var(--accent);border-color:transparent;font-weight:600}
+  .write-mat-tab.on{background:var(--accent-soft);color:var(--accent);border-color:transparent;font-weight:var(--fw-md)}
   .write-mat-list{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow:auto}
   .write-mat-item{text-align:left;border:1px solid var(--line);background:#fffefb;border-radius:14px;padding:10px 12px;cursor:pointer;width:100%}
   .write-mat-item:active{transform:scale(.99)}
@@ -662,7 +666,7 @@
   transition:opacity .5s ease, transform .5s ease;overflow:hidden}
 #intro.gone{opacity:0;transform:translateY(-16px);pointer-events:none}
 #intro .i-mark{font-size:46px;line-height:1;animation:iPop .85s cubic-bezier(.2,.9,.2,1) both}
-#intro .i-name{font-size:31px;font-weight:700;letter-spacing:2.5px;margin-top:14px;animation:iUp .7s .12s both}
+#intro .i-name{font-size:31px;font-weight:var(--fw-bold);letter-spacing:2.5px;margin-top:14px;animation:iUp .7s .12s both}
 #intro .i-sub{font-size:11px;color:var(--sub);letter-spacing:7px;margin-top:8px;animation:iUp .7s .26s both}
 #intro .i-lines{margin-top:36px;display:flex;flex-direction:column;gap:13px}
 #intro .i-line{font-size:calc(13px * var(--fs));color:var(--ink);display:flex;gap:10px;align-items:center;opacity:0;animation:iUp .65s both}
@@ -677,6 +681,10 @@
 @media (prefers-reduced-motion: reduce){#intro *{animation-duration:.01s !important;animation-delay:0s !important}}
 /* 字体粗细：让正文与卡片文字真正跟随用户选择 */
 .prose, .prose p, .note-thought, .note-text, .note-card .meta, .daily .q, .daily-card .q, .writing-item p, .writing-item .meta, .fold p, .about-note, .muted, .sw span, .set-block .desc, .setting-block .copy span{font-weight:var(--fw)}
+/* 导图 SVG 文字（presentation attribute 不支持变量，用选择器覆盖） */
+svg text[font-weight="400"]{font-weight:var(--fw)}
+svg text[font-weight="600"]{font-weight:var(--fw-md)}
+svg text[font-weight="700"]{font-weight:var(--fw-bold)}
 /* 统计卡片可点击 */
 .profile-metric{cursor:pointer;transition:transform .15s,background .15s,box-shadow .15s}
 .profile-metric:hover{transform:translateY(-2px);box-shadow:0 3px 10px rgba(40,70,50,.13);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
@@ -687,7 +695,10 @@
 <body>
 <div class="phone" id="phone">
   <header class="topbar">
-    <div class="brand"><span class="logo">🪶</span><span class="brand-copy"><strong>ReadFlow</strong><small>阅读流 · 摘录</small></span></div>
+    <div class="topbar-left">
+      <button class="back-btn" id="backBtn" onclick="goBack()" aria-label="返回上一页" title="返回上一页">←</button>
+      <div class="brand"><span class="logo">🪶</span><span class="brand-copy"><strong>ReadFlow</strong><small>阅读流 · 摘录</small></span></div>
+    </div>
     <div class="badge" id="syncBadge">仅本机 · 离线</div>
   </header>
 
@@ -754,6 +765,22 @@ const FONT_PRESETS = [
   { label: '中', px: 16 },
   { label: '大', px: 18.5 }
 ];
+/* 字体粗细：标准范围 1～1000，附常用档位 */
+const WEIGHT_MIN = 1, WEIGHT_MAX = 1000, WEIGHT_DEFAULT = 400, WEIGHT_STEP = 1;
+const WEIGHT_PRESETS = [
+  { w: 100, label: 'Thin 极细' },
+  { w: 300, label: 'Light 细' },
+  { w: 400, label: 'Normal 常规' },
+  { w: 500, label: 'Medium 中等' },
+  { w: 600, label: 'Semi-bold 半粗' },
+  { w: 700, label: 'Bold 粗' },
+  { w: 800, label: 'Extra-bold 特粗' },
+  { w: 900, label: 'Black 黑体' }
+];
+function normalizeFontWeight(v){
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, n)) : WEIGHT_DEFAULT;
+}
 const COVER_LABELS = ['深海', '纸间', '星图', '潮汐', '远山', '折页'];
 const STATUS_LABELS = { reading: '在读', wish: '想读', done: '已读' };
 
@@ -1051,7 +1078,7 @@ function loadState(){
 
 function applySettings(){
   const px = normalizeFontPx(state.settings.fontPx);
-  const fw = [300, 400, 500, 600].includes(Number(state.settings.fontWeight)) ? Number(state.settings.fontWeight) : 400;
+  const fw = normalizeFontWeight(state.settings.fontWeight);
   const theme = state.settings.theme || 'green';
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.setProperty('--accent', '');
@@ -1066,6 +1093,11 @@ function applySettings(){
   document.documentElement.dataset.motion = state.settings.reduceMotion ? 'reduced' : 'full';
   document.documentElement.style.setProperty('--fs', String(px / 16));
   document.documentElement.style.setProperty('--fw', String(fw));
+  // 派生字重：以用户选择的基准值为中心，保留标题/强调与正文的层次差
+  const clampW = n => Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, n));
+  document.documentElement.style.setProperty('--fw-md', String(clampW(fw + 200)));
+  document.documentElement.style.setProperty('--fw-bold', String(clampW(fw + 300)));
+  document.documentElement.style.setProperty('--fw-heavy', String(clampW(fw + 400)));
 }
 
 function saveState(){
@@ -1397,7 +1429,27 @@ function activeBook(){
   return state.books.find(b => b.id === state.activeBookId) || null;
 }
 
-function setView(v){
+/* 视图返回历史栈：记录导航来源，供左上角返回箭头使用 */
+const viewHistory = [];
+const ROOT_VIEWS = ['home', 'shelf'];
+function pushViewHistory(from){
+  if(!from || ROOT_VIEWS.indexOf(from) >= 0) return;
+  if(viewHistory[viewHistory.length - 1] !== from) viewHistory.push(from);
+  if(viewHistory.length > 40) viewHistory.shift();
+}
+function goBack(){
+  const to = viewHistory.length ? viewHistory.pop() : 'home';
+  setView(to, true);
+}
+function syncBackBtn(){
+  const btn = $('#backBtn');
+  if(!btn) return;
+  const show = viewHistory.length > 0 || (state.view && ROOT_VIEWS.indexOf(state.view) < 0);
+  btn.style.display = show ? 'inline-flex' : 'none';
+}
+
+function setView(v, isBack = false){
+  if(!isBack) pushViewHistory(state.view);
   if(state.view === 'write' && state.editingWriting) saveWriting(false);
   stopPush();
   if(state.view === 'read' && v !== 'read') stopReadingSession();
@@ -1452,6 +1504,7 @@ function render(keepScroll = false){
   }
   app.scrollTop = prevScroll;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === state.view));
+  syncBackBtn();
   const badge = $('#syncBadge');
   if(cloudState.loggedIn){
     badge.textContent = '☁️ 在线同步';
@@ -1531,7 +1584,7 @@ function setShelfKind(kind){
 
 function tourCard(){
   return '<div class="card" style="padding:14px 16px;margin:0 0 12px;border-color:#cfe0f5;background:#f3f8ff">' +
-    '<div class="between"><div style="font-weight:700;font-size:calc(13.5px * var(--fs))">👋 新手教程</div>' +
+    '<div class="between"><div style="font-weight:var(--fw-bold);font-size:calc(13.5px * var(--fs))">👋 新手教程</div>' +
     '<button class="btn small plain" onclick="dismissTour()">不再显示</button></div>' +
     '<ol style="margin:10px 0 0 18px;padding:0;font-size:calc(12px * var(--fs));line-height:1.9;color:var(--sub)">' +
     '<li>书架里已经放了几本样书，点开就能读</li>' +
@@ -1564,7 +1617,7 @@ function syncStrip(){
     '" onclick="openSyncSheet()">' +
     '<div class="between"><div class="row" style="gap:10px">' +
     '<span style="font-size:20px;line-height:1">' + (online ? '☁️' : '📴') + '</span>' +
-    '<div><div style="font-weight:700;font-size:calc(13.5px * var(--fs))">' + (online ? '云同步已开启' : '云同步未开启') + '</div>' +
+    '<div><div style="font-weight:var(--fw-bold);font-size:calc(13.5px * var(--fs))">' + (online ? '云同步已开启' : '云同步未开启') + '</div>' +
     '<div class="muted" style="font-size:calc(11.5px * var(--fs));margin-top:2px">' +
     (online ? esc(cloudState.status) : '点击连接，手机和电脑共用一份数据') + '</div></div>' +
     '</div><span class="pill' + (online ? ' ok' : '') + '">' + (online ? '在线' : '去连接 →') + '</span></div></div>';
@@ -1589,7 +1642,7 @@ function viewHome(){
   html += '<div class="card shelf-promo" style="padding:14px 16px;margin:0 0 12px;cursor:pointer" onclick="setView(\'write\')">' +
     '<div class="between"><div class="row" style="gap:10px">' +
     '<span style="font-size:20px;line-height:1">✍️</span>' +
-    '<div><div style="font-weight:700;font-size:calc(13.5px * var(--fs))">写点什么</div>' +
+    '<div><div style="font-weight:var(--fw-bold);font-size:calc(13.5px * var(--fs))">写点什么</div>' +
     '<div class="muted" style="font-size:calc(11.5px * var(--fs));margin-top:2px">随笔、想法、读书摘录，随时保存</div></div>' +
     '</div><span class="pill">进入 →</span></div></div>';
   if(!s.tourDismissed && (Number(s.loginCount) || 0) < 3) html += tourCard();
@@ -1721,6 +1774,7 @@ function openBook(id){
   const b = state.books.find(x => x.id === id);
   if(!b) return;
   state.activeBookId = id;
+  pushViewHistory(state.view);
   state.view = 'read';
   if(b.status === 'wish') b.status = 'reading';
   b.progress.percent = Math.max(b.progress.percent || 0, ((b.progress.chapter || 0) + 1) / b.chapters.length);
@@ -1815,7 +1869,7 @@ function viewReader(b){
     html += '</details>';
   }
 
-  html += '<div class="muted" style="text-align:center;margin:22px 0 6px;font-size:calc(11.5px * var(--fs))">点击段落收藏整段，拖选收藏所选；<span style="color:#b8860b;font-weight:600">黄色＝金句</span> · <span style="color:#3c78b4;font-weight:600">蓝色＝重点</span>，点高亮可查看操作</div>';
+  html += '<div class="muted" style="text-align:center;margin:22px 0 6px;font-size:calc(11.5px * var(--fs))">点击段落收藏整段，拖选收藏所选；<span style="color:#b8860b;font-weight:var(--fw-md)">黄色＝金句</span> · <span style="color:#3c78b4;font-weight:var(--fw-md)">蓝色＝重点</span>，点高亮可查看操作</div>';
   return html;
 }
 
@@ -2060,6 +2114,7 @@ function noteFromSelection(){
   saveState();
   clearSel();
   state.editingWriting = w.id;
+  pushViewHistory(state.view);
   state.view = 'write';
   render();
   flash('已新建摘录');
@@ -2360,10 +2415,10 @@ function saveOCR(){
 function viewSync(){
   return '<h2>多端同步</h2>' +
     viewCloudCard() +
-    '<div class="card"><div class="between"><div><div style="font-weight:700;font-size:calc(14px * var(--fs))">本机数据</div>' +
+    '<div class="card"><div class="between"><div><div style="font-weight:var(--fw-bold);font-size:calc(14px * var(--fs))">本机数据</div>' +
     '<div class="muted" style="font-size:calc(12px * var(--fs));margin-top:4px">' + state.books.length + ' 本书 · ' + totalQuotes() + ' 条摘录</div></div>' +
     '<span class="pill ok">离线可用</span></div></div>' +
-    '<div class="card"><div style="font-weight:700;font-size:calc(13.5px * var(--fs));margin-bottom:8px">同步方式</div>' +
+    '<div class="card"><div style="font-weight:var(--fw-bold);font-size:calc(13.5px * var(--fs));margin-bottom:8px">同步方式</div>' +
     '<div class="muted" style="font-size:calc(12px * var(--fs));line-height:1.9">上方云同步连接后，可在同一邮箱的多台设备之间同步；也可以继续用「导出 / 导入」离线搬运。<b>手机上如果下载受限，就用「显示文本」→ 长按复制 → 粘贴导入</b>，微信、备忘录、邮件都能传。云同步需要网络，SDK 不可用时会自动退回本机模式。</div>' +
     '<div class="row" style="gap:8px;margin-top:12px"><button class="btn" style="flex:1" onclick="exportData()">导出文件</button>' +
     '<button class="btn ghost" style="flex:1" onclick="showExportText()">显示文本</button></div>' +
@@ -2682,12 +2737,12 @@ async function cloudSync(){
 
 function viewCloudCard(){
   if(!cloudConfigured()){
-    return '<div class="card"><div style="font-weight:700;font-size:calc(13.5px * var(--fs));margin-bottom:8px">☁️ 云同步</div>' +
+    return '<div class="card"><div style="font-weight:var(--fw-bold);font-size:calc(13.5px * var(--fs));margin-bottom:8px">☁️ 云同步</div>' +
       '<div class="muted" style="font-size:calc(12px * var(--fs));line-height:1.9">SDK 未加载或未配置。' +
       '请确认网络能访问 <code>static.cloudbase.net</code>。</div></div>';
   }
   if(!cloudState.loggedIn){
-    return '<div class="card"><div style="font-weight:700;font-size:calc(13.5px * var(--fs));margin-bottom:10px">☁️ 云同步 · 登录</div>' +
+    return '<div class="card"><div style="font-weight:var(--fw-bold);font-size:calc(13.5px * var(--fs));margin-bottom:10px">☁️ 云同步 · 登录</div>' +
       '<div class="field"><label>邮箱</label><input type="email" id="cloudEmail" placeholder="you@example.com" value="' + esc(cloudState.email || '') + '"></div>' +
       '<div class="row" style="gap:8px;margin-bottom:10px"><input type="text" id="cloudCode" placeholder="6 位验证码" style="flex:1">' +
       '<button class="btn ghost small" id="codeBtn" onclick="cloudSendCode()">发送验证码</button></div>' +
@@ -2695,7 +2750,7 @@ function viewCloudCard(){
       '<div class="muted" style="font-size:calc(11px * var(--fs));margin-top:10px;line-height:1.8">填邮箱 → 收验证码 → 自动注册并登录。<br>三台设备用同一个邮箱登录，数据就会同步。</div></div>';
   }
   const bad = /失败|过期|异常/.test(cloudState.status || '');
-  return '<div class="card sync-strip ' + (bad ? 'off' : 'on') + '"><div class="between"><div><div style="font-weight:700;font-size:calc(13.5px * var(--fs))">☁️ 云同步 · ' + (bad ? '连接异常' : '已连接') + '</div>' +
+  return '<div class="card sync-strip ' + (bad ? 'off' : 'on') + '"><div class="between"><div><div style="font-weight:var(--fw-bold);font-size:calc(13.5px * var(--fs))">☁️ 云同步 · ' + (bad ? '连接异常' : '已连接') + '</div>' +
     '<div class="muted" style="font-size:calc(12px * var(--fs));margin-top:4px">' + esc(cloudState.status) + '</div></div>' +
     '<span class="pill ' + (bad ? '' : 'ok') + '">' + (bad ? '需重登' : '在线') + '</span></div>' +
     '<div class="row" style="gap:8px;margin-top:12px"><button class="btn" style="flex:1" onclick="cloudSync()">立即同步</button>' +
@@ -3432,6 +3487,7 @@ function newWriting(){
   const w = { id: uid(), title: '', html: '', font: '', size: 16, createdAt: Date.now(), updatedAt: Date.now() };
   writings().unshift(w);
   state.editingWriting = w.id;
+  pushViewHistory(state.view);
   state.view = 'write';
   saveState();
   render();
@@ -3439,6 +3495,7 @@ function newWriting(){
 
 function openWriting(id){
   state.editingWriting = id;
+  pushViewHistory(state.view);
   state.view = 'write';
   render();
 }
@@ -3496,6 +3553,7 @@ function openAnchorNote(bookId, chapter, paraIndex){
   const existing = noteForAnchor(bookId, chapter, paraIndex);
   if(existing){
     state.editingWriting = existing.id;
+    pushViewHistory(state.view);
     state.view = 'write';
     render();
     return;
@@ -3537,6 +3595,7 @@ function newLinkedEssay(bookId){
   state.writings = writings();
   saveState();
   state.editingWriting = w.id;
+  pushViewHistory(state.view);
   state.view = 'write';
   render();
   flash('已新建随笔，关联《' + b.title + '》');
@@ -3549,6 +3608,7 @@ function jumpToSource(id){
   if(!b){ flash('原著已不在书架上'); return; }
   state.activeBookId = b.id;
   b.progress.chapter = Math.min(w.chapter || 0, Math.max(0, b.chapters.length - 1));
+  pushViewHistory(state.view);
   state.view = 'read';
   state.editingWriting = null;
   saveState();
@@ -5255,8 +5315,9 @@ function settingsSections(){
     '<div class="setting-block" style="display:block"><div class="copy"><strong>字号 <span class="pill" style="font-size:calc(9px * var(--fs));padding:2px 6px">全部文字</span></strong><span>拖动滑杆微调，或点击小 / 中 / 大，所有界面文字同步调整。</span></div>' +
     '<div class="font-control"><div class="font-line"><span class="aa">A</span><input class="font-range" id="fontRange" type="range" min="' + FONT_MIN + '" max="' + FONT_MAX + '" step="' + FONT_STEP + '" value="' + s.fontPx + '" oninput="setFontPx(this.value)" aria-label="调整全部文字字号"><span class="aa big">A</span></div>' +
     '<div class="font-bottom"><div class="font-presets">' + FONT_PRESETS.map(p => '<button class="' + (Math.abs(s.fontPx - p.px) < 0.01 ? 'active' : '') + '" data-font-px="' + p.px + '" onclick="setFontPx(' + p.px + ')">' + p.label + '</button>').join('') + '</div><span class="font-readout"><b id="fontReadout">' + s.fontPx.toFixed(1).replace(/\.0$/, '') + '</b> px</span></div></div></div>' +
-    '<div class="setting-block"><div class="copy"><strong>字体粗细</strong><span>细一点适合长文阅读，粗一点更清楚。</span></div>' +
-    '<div class="weight-seg">' + [[300,'细'],[400,'常规'],[500,'中等'],[600,'粗']].map(([w,label]) => '<button class="' + (Number(s.fontWeight || 400) === w ? 'active' : '') + '" onclick="setFontWeight(' + w + ')">' + label + '</button>').join('') + '</div></div>' +
+    '<div class="setting-block" style="display:block"><div class="copy"><strong>字体粗细 <span class="pill" style="font-size:calc(9px * var(--fs));padding:2px 6px">全部文字</span></strong><span>拖动滑杆微调（1～1000），或点下方常用档位，所有页面文字同步变化。</span></div>' +
+    '<div class="font-control"><div class="font-line"><span class="aa" style="font-weight:300">细</span><input class="font-range" id="weightRange" type="range" min="' + WEIGHT_MIN + '" max="' + WEIGHT_MAX + '" step="' + WEIGHT_STEP + '" value="' + normalizeFontWeight(s.fontWeight) + '" oninput="setFontWeight(this.value)" aria-label="调整字体粗细"><span class="aa big" style="font-weight:900">粗</span></div>' +
+    '<div class="font-bottom"><div class="font-presets">' + WEIGHT_PRESETS.map(p => '<button class="' + (normalizeFontWeight(s.fontWeight) === p.w ? 'active' : '') + '" data-weight="' + p.w + '" title="' + p.label + '" onclick="setFontWeight(' + p.w + ')">' + p.w + '</button>').join('') + '</div><span class="font-readout"><b id="weightReadout">' + normalizeFontWeight(s.fontWeight) + '</b> <span id="weightName">' + weightLabel(normalizeFontWeight(s.fontWeight)) + '</span></span></div></div></div>' +
     '<div class="setting-block"><div class="copy"><strong>减少动效</strong><span>关闭页面与卡片的过渡动画</span></div><button class="switch" onclick="toggleMotion()" role="switch" aria-checked="' + s.reduceMotion + '"><i style="' + (s.reduceMotion ? 'background:var(--accent)' : '') + '"></i></button></div></section>' +
     '<section class="card"><h3>阅读偏好</h3>' +
     '<div class="sw"><span>显示每日一句</span><label class="switch"><input type="checkbox" ' + (s.dailyQuote ? 'checked' : '') + ' onchange="savePreference(\'dailyQuote\', this.checked)"><i></i></label></div>' +
@@ -5317,7 +5378,7 @@ function viewProfile(){
       : '<div class="muted" style="font-size:calc(12px * var(--fs));line-height:1.9;margin-bottom:10px">书籍与摘录保存在本机。登录后可以设置昵称、签名，并同步到手机和电脑。</div>' +
         '<button class="btn" style="width:100%" onclick="openSyncSheet()">登录 / 注册</button>') +
     '</section>' +
-    '<details class="fold"><summary>⚙️ 设置 · 主题 / 字体 / 推送 / 备份 / 工具<span>展开 ›</span></summary>' +
+    '<details class="fold"><summary>⚙️ 设置 · 主题 / 字体 / 推送 / 备份 / 工具</summary>' +
     '<div style="padding:2px 14px 14px">' + settingsSections() + '</div></details>' +
     '<div class="about-note">ReadFlow V3 · 读与写分离，原著与摘录互通。</div></div>';
 }
@@ -5386,11 +5447,23 @@ function setCustomAccent(color){
   flash('已应用强调色');
 }
 
+function weightLabel(w){
+  const hits = WEIGHT_PRESETS.filter(p => Number(w) === p.w);
+  return hits.length ? hits[0].label : '自定义';
+}
 function setFontWeight(w){
-  state.settings.fontWeight = [300, 400, 500, 600].includes(Number(w)) ? Number(w) : 400;
-  saveState();
+  const fw = normalizeFontWeight(w);
+  state.settings.fontWeight = fw;
   applySettings();
-  render(true);
+  // 局部更新，不整页重渲染——避免「我的」里设置折叠块被收起（用户抱怨的闪退）
+  const readout = $('#weightReadout');
+  if(readout) readout.textContent = fw;
+  const nameEl = $('#weightName');
+  if(nameEl) nameEl.textContent = weightLabel(fw);
+  const range = $('#weightRange');
+  if(range && Number(range.value) !== fw) range.value = fw;
+  document.querySelectorAll('[data-weight]').forEach(btn => btn.classList.toggle('active', Number(btn.dataset.weight) === fw));
+  saveState();
 }
 
 function setFontPx(v){
@@ -5676,6 +5749,7 @@ function jumpChapter(n) {
   n = Math.max(0, Math.min(n, b.chapters.length - 1));
   b.progress.chapter = n;
   b.progress.percent = (n + 1) / b.chapters.length;
+  pushViewHistory(state.view);
   state.view = 'read';
   saveState();
   render();
@@ -6205,7 +6279,7 @@ function rfDeleteQuoteWithUndo(id) {
       'display:flex;align-items:center;gap:10px;opacity:0;pointer-events:none;transition:.2s;z-index:70;max-width:88%}' +
     '#rfUndo.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}' +
     '#rfUndo button{border:0;background:var(--accent);color:#fff;font-family:inherit;font-size:calc(12px * var(--fs));' +
-      'font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer;flex:0 0 auto}' +
+      'font-weight:var(--fw-bold);padding:4px 10px;border-radius:8px;cursor:pointer;flex:0 0 auto}' +
     'mark.rf-find{background:#ffe9a8;color:#4a3a10;border-radius:2px}';
   document.head.appendChild(st);
 })();
@@ -6590,7 +6664,7 @@ viewReader = function(b){
     });
   }
 
-  html += '<div class="muted" style="text-align:center;margin:22px 0 6px;font-size:calc(11.5px * var(--fs))">左右滑动或点页码翻页 · 目录可跳章/跳页 · 🔖 给当前页加书签<br>点击段落收藏整段，拖选收藏所选；<span style="color:#b8860b;font-weight:600">黄色＝金句</span> · <span style="color:#3c78b4;font-weight:600">蓝色＝重点</span></div>';
+  html += '<div class="muted" style="text-align:center;margin:22px 0 6px;font-size:calc(11.5px * var(--fs))">左右滑动或点页码翻页 · 目录可跳章/跳页 · 🔖 给当前页加书签<br>点击段落收藏整段，拖选收藏所选；<span style="color:#b8860b;font-weight:var(--fw-md)">黄色＝金句</span> · <span style="color:#3c78b4;font-weight:var(--fw-md)">蓝色＝重点</span></div>';
   return html;
 };
 
