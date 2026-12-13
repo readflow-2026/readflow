@@ -758,7 +758,6 @@ body.coach-open{overflow:hidden;}
     <button class="tab" data-view="shelf"><b>📚</b>书架</button>
     <button class="tab" data-view="stats"><b>📊</b>统计</button>
     <button class="tab" data-view="profile"><b>👤</b>我的</button>
-    <button class="tab" data-view="settings"><b>⚙️</b>设置</button>
   </nav>
 
   <div id="selbar">
@@ -1524,7 +1523,7 @@ function render(keepScroll = false){
     case 'mind': app.innerHTML = b ? '<div class="page reader-width">' + viewMind(b) + '</div>' : viewEmpty('选一本书，才能开始画导图。'); break;
     case 'stats': app.innerHTML = viewStats(); break;
     case 'profile': app.innerHTML = viewProfile(); break;
-    case 'settings': app.innerHTML = viewSettings(); break;
+    case 'settings': state.view = 'profile'; app.innerHTML = viewProfile(); break;
     case 'scan': app.innerHTML = '<div class="page reader-width">' + viewScan() + '</div>'; break;
     case 'sync': app.innerHTML = '<div class="page reader-width">' + viewSync() + '</div>'; break;
     default: app.innerHTML = viewShelf();
@@ -2059,6 +2058,8 @@ function maybeStartShelfTour(){
     return;
   }
   if(state.settings.shelfTourDone || shelfTourState) return;
+  if(typeof rfTourIsDone === 'function' && !rfTourIsDone()) return;
+  if(typeof rfTourState !== 'undefined' && rfTourState.running) return;
   if(document.querySelector('#overlay.show')) return;
   clearTimeout(shelfTourTimer);
   shelfTourTimer = setTimeout(() => {
@@ -2185,7 +2186,7 @@ function viewShelf(){
   html += '<div class="book-grid" id="shelfGrid">' + shelfCardsMarkup() + '</div>';
   html += '<div class="divider"></div><div class="row" style="gap:8px">' +
     '<button class="btn plain small" style="flex:1" onclick="exportData()">导出备份</button>' +
-    '<button class="btn plain small" style="flex:1" onclick="setView(\'settings\')">更多设置</button></div>';
+    '<button class="btn plain small" style="flex:1" onclick="setView(\'profile\')">更多设置</button></div>';
   return html;
 }
 
@@ -5792,13 +5793,11 @@ function formatBytes(n){
   return (n / 1024 / 1024).toFixed(2) + ' MB';
 }
 
-function viewSettings(){
+function settingsSections(){
   const bytes = bookStorageBytes();
   const pct = Math.min(100, Math.round(bytes / (4.8 * 1024 * 1024) * 100));
   const s = state.settings;
-  return '<div class="page">' + pageHero('SETTINGS', '设置',
-    '字体、主题、推送、数据与使用说明，都在这里。',
-    '<button class="btn small ghost" onclick="openManual()">使用说明</button>') +
+  return '<div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="btn small ghost" onclick="openManual()">使用说明</button></div>' +
     '<section class="card"><h3>外观设置</h3><div class="setting-block"><div class="copy"><strong>主题色</strong><span>深页蓝、原野绿与纸白，随时切换</span></div><div class="theme-row">' +
     [['green','原野绿','#2f6d4f'],['blue','深页蓝','#2563eb'],['paper','纸白','#2c5f9e'],['ink','墨黑','#3a3a36'],['rose','樱粉','#c25e7a'],['sand','沙棕','#a8804e'],['ocean','海盐','#2a7f9e'],['night','夜间','#7fb389']].map(([k,label,color]) => '<button class="theme-swatch ' + (s.theme === k ? 'active' : '') + '" onclick="setTheme(\'' + k + '\')"><i style="--sw:' + color + '"></i>' + label + '</button>').join('') +
     '<label class="theme-swatch" style="cursor:pointer" title="强调色：叠加在当前主题上，夜间主题也能用"><input type="color" value="' + (s.customAccent || '#2f6d4f') + '" onchange="setCustomAccent(this.value)" style="width:18px;height:18px;border:0;background:none;padding:0;cursor:pointer">强调色</label>' +
@@ -5833,8 +5832,7 @@ function viewSettings(){
     '<button class="tool-btn" onclick="openScanSheet()"><b>纸条扫描</b><span>拍照或上传，识别后存入摘录</span></button>' +
     '<button class="tool-btn" onclick="openSyncSheet()"><b>多端同步</b><span>' + (cloudState.loggedIn ? esc(cloudState.status) : '未连接，点击开启') + '</span></button>' +
     '</div></section>' +
-    '<button class="btn plain small" style="width:100%;margin-top:10px" onclick="resetTour()">重置新手教程</button>' +
-    '<div class="about-note">ReadFlow V2 · 融合深页的笔记、统计与封面能力，同时保留电子书阅读、金句引擎、思维导图与离线单文件结构。数据只保存在本机。</div></div>';
+    '<button class="btn plain small" style="width:100%;margin-top:10px" onclick="resetTour()">重置新手教程</button>';
 }
 
 function viewProfile(){
@@ -5848,9 +5846,10 @@ function viewProfile(){
     '<div class="profile-hero"><div class="profile-avatar">' + (p.avatar ? '<img src="' + esc(p.avatar) + '" alt="">' : (loggedIn ? '读' : '客')) + '</div><div>' +
     '<h2>' + esc(loggedIn ? (p.nickname || email || '读者') : '读者') + '</h2>' +
     '<p>' + (loggedIn ? esc(p.signature || '写一句签名吧～') : '登录后可设置昵称与签名，并同步到所有设备。') + '</p></div></div>' +
-    '<div class="profile-metrics"><div class="profile-metric"><b>' + state.books.length + '</b><span>本藏书</span></div>' +
-    '<div class="profile-metric"><b>' + notes.length + '</b><span>条笔记</span></div>' +
-    '<div class="profile-metric"><b>' + withThought + '</b><span>条想法</span></div></div>' +
+    '<div class="profile-metrics">' +
+    '<div class="profile-metric" role="button" tabindex="0" onclick="setView(\'shelf\')" title="查看全部藏书"><b>' + state.books.length + '</b><span>本藏书 ›</span></div>' +
+    '<div class="profile-metric" role="button" tabindex="0" onclick="jumpToNotes(\'all\')" title="查看全部摘录"><b>' + notes.length + '</b><span>条摘录 ›</span></div>' +
+    '<div class="profile-metric" role="button" tabindex="0" onclick="jumpToNotes(\'thought\')" title="只看写过想法的摘录"><b>' + withThought + '</b><span>条想法 ›</span></div></div>' +
     '<section class="card"><h3>个人资料</h3>' +
     (loggedIn
       ? '<div class="field"><label>昵称</label><input id="pfNick" type="text" value="' + esc(p.nickname) + '" placeholder="你的昵称"></div>' +
@@ -5865,7 +5864,19 @@ function viewProfile(){
       : '<div class="muted" style="font-size:calc(12px * var(--fs));line-height:1.9;margin-bottom:10px">书籍与笔记保存在本机。登录后可以设置昵称、签名，并同步到手机和电脑。</div>' +
         '<button class="btn" style="width:100%" onclick="openSyncSheet()">登录 / 注册</button>') +
     '</section>' +
+    '<details class="fold"><summary>⚙️ 设置 · 主题 / 字体 / 推送 / 备份 / 工具</summary><div style="padding:2px 14px 14px">' + settingsSections() + '</div></details>' +
     '<div class="about-note">ReadFlow V3 · 读与写分离，原著与笔记互通。</div></div>';
+}
+
+function jumpToNotes(mode){
+  notesUI.q = '';
+  notesUI.tag = '';
+  notesUI.bookId = 'all';
+  notesUI.src = 'all';
+  notesUI.onlyThought = mode === 'thought';
+  notesUI.batch = false;
+  notesUI.selected.clear();
+  setView('notes');
 }
 
 function saveProfile(){
@@ -7299,6 +7310,240 @@ function rfDailyJump() {
 /* 覆盖原来的「挑一句」列表 */
 openDailyPicker = function () { rfDailySheet(); };
 /* ===== [每日一句] 结束 ===== */
+
+
+
+/* ===== [新手引导] 聚光灯式新手教程 =====
+   整页压暗、在目标上挖一个洞、旁边浮出说明气泡，逐步引导用户去点。
+   - 只重绑定 tourCard()（首页那张卡片），其余为独立命名的新函数；
+   - 不改任何已有函数体，补丁整块追加在脚本块末尾。 */
+
+var rfTourSteps = [
+  {
+    sel: '.daily-card',
+    title: '每日一句',
+    text: '点这张卡片：可以随机换一句，也能直接跳到这句话出自的章节。'
+  },
+  {
+    sel: '.book-grid .book-card',
+    fallback: '.tab[data-view="shelf"]',
+    title: '接着上次读',
+    text: '点书封直接进入阅读，进度、书签、上次读到的位置都会记住。'
+  },
+  {
+    sel: '.tab[data-view="shelf"]',
+    title: '书架',
+    text: '「导入书籍」可以粘贴正文、选 txt / md，也能加载样书；「第三端导入」收 Kindle、微信读书的笔记。'
+  },
+  {
+    sel: '.tab[data-view="stats"]',
+    title: '统计',
+    text: '读了多少、摘录多少、这一周读没读，都在这一页看得到。'
+  },
+  {
+    sel: '.tab[data-view="profile"]',
+    title: '我的',
+    text: '个人资料、设置、备份与同步都合并在这里。'
+  },
+
+];
+
+var rfTourState = { index: 0, running: false, nodes: [] };
+
+function rfTourDone() {
+  try { localStorage.setItem('readflow_tour_done', '1'); } catch (e) { /* 忽略 */ }
+}
+
+function rfTourIsDone() {
+  try { return localStorage.getItem('readflow_tour_done') === '1'; } catch (e) { return false; }
+}
+
+function rfTourClear() {
+  rfTourState.nodes.forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
+  rfTourState.nodes = [];
+}
+
+function rfTourResolve(step) {
+  var el = document.querySelector(step.sel);
+  if (!el && step.fallback) el = document.querySelector(step.fallback);
+  return el;
+}
+
+function rfTourStart(force) {
+  if (!force && rfTourIsDone()) return;
+  if (document.getElementById('intro')) { setTimeout(function () { rfTourStart(force); }, 600); return; }
+  rfTourState.index = 0;
+  rfTourState.running = true;
+  rfTourShow();
+}
+
+function rfTourEnd() {
+  rfTourState.running = false;
+  rfTourClear();
+  rfTourDone();
+  if (state && state.view === 'shelf' && !state.settings.shelfTourDone && !shelfTourState) {
+    setTimeout(function () { if (state.view === 'shelf' && !shelfTourState) startShelfTour(); }, 350);
+  }
+}
+
+function rfTourShow() {
+  rfTourClear();
+  var step = rfTourSteps[rfTourState.index];
+  if (!step) { rfTourEnd(); return; }
+  var el = rfTourResolve(step);
+  if (!el) { rfTourState.index++; rfTourShow(); return; }
+
+  try { el.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { el.scrollIntoView(); }
+
+  var r = el.getBoundingClientRect();
+  var pad = 6;
+  var hole = {
+    left: Math.max(0, r.left - pad),
+    top: Math.max(0, r.top - pad),
+    width: Math.min(window.innerWidth, r.width + pad * 2),
+    height: Math.min(window.innerHeight, r.height + pad * 2)
+  };
+  var vw = window.innerWidth, vh = window.innerHeight;
+  var gap = 12;
+  rfTourState.busy = Date.now();   /* 自己触发滚动时不要重绘，否则会死循环 */
+
+  var root = document.createElement('div');
+  root.id = 'rfTour';
+  root.style.cssText = 'position:fixed;inset:0;z-index:9998;pointer-events:none';
+
+  function block(x, y, w, h) {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:' + x + 'px;top:' + y + 'px;width:' + Math.max(0, w) + 'px;height:' + Math.max(0, h) + 'px;' +
+      'background:rgba(12,15,18,.62);pointer-events:auto';
+    root.appendChild(d);
+  }
+  block(0, 0, vw, hole.top);
+  block(0, hole.top + hole.height, vw, vh - hole.top - hole.height);
+  block(0, hole.top, hole.left, hole.height);
+  block(hole.left + hole.width, hole.top, vw - hole.left - hole.width, hole.height);
+
+  var ring = document.createElement('div');
+  ring.style.cssText = 'position:fixed;left:' + hole.left + 'px;top:' + hole.top + 'px;width:' + hole.width + 'px;height:' + hole.height + 'px;' +
+    'border:2px solid rgba(255,255,255,.92);border-radius:14px;box-shadow:0 0 0 4px rgba(47,109,79,.35),0 0 24px rgba(0,0,0,.35);' +
+    'pointer-events:none;transition:all .18s ease';
+  root.appendChild(ring);
+
+  /* 气泡位置：左边栏的目标放右侧、右下角的目标放上方，中间的目标放下方 */
+  var tipW = Math.min(320, vw - 24);
+  var tip = document.createElement('div');
+  tip.className = 'rf-tour-tip';
+  var sideLeft = hole.left + hole.width < vw * 0.42;
+  var sideRight = hole.left > vw * 0.6;
+  var placeBelow = hole.top + hole.height + gap + 170 < vh;
+  var tipLeft, tipTop;
+  var tipH = 172;
+  if (sideLeft) {
+    tipLeft = hole.left + hole.width + gap;
+    tipTop = Math.min(Math.max(12, hole.top + hole.height / 2 - tipH / 2), vh - tipH - 12);
+  } else if (sideRight) {
+    tipLeft = hole.left - tipW - gap;
+    tipTop = Math.min(Math.max(12, hole.top + hole.height / 2 - tipH / 2), vh - tipH - 12);
+  } else {
+    tipLeft = hole.left + hole.width / 2 - tipW / 2;
+    tipTop = placeBelow ? hole.top + hole.height + gap : Math.max(12, hole.top - gap - tipH);
+  }
+  tipLeft = Math.min(Math.max(12, tipLeft), vw - tipW - 12);
+  tipTop = Math.min(Math.max(12, tipTop), vh - tipH - 12);
+  tip.style.cssText = 'position:fixed;left:' + tipLeft + 'px;top:' + tipTop + 'px;width:' + tipW + 'px;' +
+    'background:var(--card,#fff);color:var(--ink,#222);border-radius:14px;padding:14px 16px 12px;' +
+    'box-shadow:0 18px 44px rgba(0,0,0,.32);pointer-events:auto;font-size:calc(12.5px * var(--fs,1));line-height:1.75';
+  tip.innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+    '<span style="font-size:calc(10px * var(--fs,1));letter-spacing:1.5px;color:var(--sub,#8a8279);font-weight:700">' +
+    '新手引导 ' + (rfTourState.index + 1) + ' / ' + rfTourSteps.length + '</span>' +
+    '<button type="button" class="rf-tour-x" style="border:0;background:transparent;color:var(--sub,#8a8279);font-size:16px;line-height:1;cursor:pointer;padding:0 2px">×</button></div>' +
+    '<div style="font-weight:800;font-size:calc(14px * var(--fs,1));margin-bottom:4px">' + esc(step.title) + '</div>' +
+    '<div style="color:var(--sub,#6b655c)">' + esc(step.text) + '</div>' +
+    '<div style="display:flex;gap:8px;margin-top:12px">' +
+    '<button type="button" class="rf-tour-skip" style="flex:1;border:0;background:var(--accent-soft,#e3efe7);color:var(--accent,#2f6d4f);font-family:inherit;font-size:calc(12px * var(--fs,1));font-weight:700;padding:8px 10px;border-radius:9px;cursor:pointer">跳过</button>' +
+    '<button type="button" class="rf-tour-next" style="flex:1.4;border:0;background:var(--accent,#2f6d4f);color:#fff;font-family:inherit;font-size:calc(12px * var(--fs,1));font-weight:700;padding:8px 10px;border-radius:9px;cursor:pointer">' +
+    (rfTourState.index === rfTourSteps.length - 1 ? '完成' : '下一步') + '</button></div>';
+  root.appendChild(tip);
+
+  document.body.appendChild(root);
+  rfTourState.nodes.push(root);
+
+  tip.querySelector('.rf-tour-x').onclick = rfTourEnd;
+  tip.querySelector('.rf-tour-skip').onclick = rfTourEnd;
+  tip.querySelector('.rf-tour-next').onclick = function () {
+    if (rfTourState.index >= rfTourSteps.length - 1) { rfTourEnd(); return; }
+    rfTourState.index++;
+    rfTourShow();
+  };
+
+  /* 目标本身也能点（点完自动进下一步），这是「引导用户去按」的关键 */
+  var advance = function (e) {
+    if (!rfTourState.running) return;
+    rfTourState.index++;
+    setTimeout(rfTourShow, 220);
+  };
+  el.addEventListener('click', advance, { once: true });
+}
+
+/* 窗口变化 / 页面滚动时重新定位（简单处理：重绘当前步） */
+var rfTourResizeTimer = null;
+function rfTourOnResize() {
+  if (!rfTourState.running) return;
+  if (Date.now() - (rfTourState.busy || 0) < 600) return;   /* 忽略自己引起的滚动 */
+  clearTimeout(rfTourResizeTimer);
+  rfTourResizeTimer = setTimeout(function () { if (rfTourState.running) rfTourShow(); }, 150);
+}
+window.addEventListener('resize', rfTourOnResize);
+window.addEventListener('scroll', rfTourOnResize, true);
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && rfTourState.running) rfTourEnd();
+});
+
+/* 首页那张「新手教程」卡片：改成启动引导的入口 */
+tourCard = function () {
+  return '<div class="card" style="padding:14px 16px;margin:0 0 12px;border-color:#cfe0f5;background:#f3f8ff">' +
+    '<div class="between" style="gap:8px">' +
+    '<div><div style="font-weight:700;font-size:calc(13.5px * var(--fs))">👋 新手教程</div>' +
+    '<div class="muted" style="font-size:calc(11.5px * var(--fs));margin-top:3px">30 秒走一遍主要功能，边看边点</div></div>' +
+    '<button class="btn small" onclick="rfTourStart(true)">开始引导</button></div>' +
+    '<button class="btn small plain" style="width:100%;margin-top:9px" onclick="dismissTour()">不再显示</button></div>';
+};
+
+/* 设置页的「重置新手教程」也要让引导重新可用 */
+var rfBaseResetTour = resetTour;
+resetTour = function () {
+  try { localStorage.removeItem('readflow_tour_done'); } catch (e) { /* 忽略 */ }
+  return rfBaseResetTour.apply(this, arguments);
+};
+
+/* 顺手补一个 main 里只被调用、没有定义的函数：
+   「加载几本样书」按钮会调 addSampleBooks()，但全文件没有它的实现，点了会抛 ReferenceError。 */
+if (typeof addSampleBooks !== 'function') {
+  addSampleBooks = function () {
+    if (typeof demoBook !== 'function') { flash('样书暂不可用'); return; }
+    var sample = demoBook();
+    if (state.books.some(function (b) { return b.title === sample.title; })) {
+      flash('样书已经在书架上了');
+      if (typeof setView === 'function') setView('shelf');
+      return;
+    }
+    sample.id = 'sample-' + Date.now().toString(36);
+    sample.status = 'reading';
+    state.books.push(normalizeBook(sample));
+    saveState();
+    render(true);
+    flash('已加入一本样书');
+    if (typeof setView === 'function' && state.view !== 'shelf' && state.view !== 'home') setView('shelf');
+  };
+}
+
+/* 启动：首次访问自动走一遍（等开场动画结束） */
+setTimeout(function () {
+  if (state && state.view === 'home') render(true);
+  if (!rfTourIsDone()) rfTourStart(false);
+}, 900);
+/* ===== [新手引导] 结束 ===== */
+
 
 </script>
 </body>
