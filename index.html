@@ -7824,6 +7824,28 @@ viewReader = function(b){
 
   html += readerBookNotesMarkup(b);
 
+  // AI 精选金句（云函数 goldExtract 识别结果，优先于规则版）
+  var __ai = b.ai && b.ai.quotes && b.ai.quotes[ci];
+  var __aiRun = b.ai && b.ai.status === 'running';
+  if (__ai && __ai.length) {
+    html += '<details class="fold" open><summary>本章金句 · AI 精选（' + __ai.length + '）</summary>';
+    __ai.forEach(function(q, i){
+      html += '<div class="qcard"><div class="qt">“' + esc(q.text) + '”</div>' +
+        '<div class="qm"><span>★ ' + Number(q.score).toFixed(1) + (q.reason ? ' · ' + esc(q.reason) : '') + '</span>' +
+        '<span style="display:flex;gap:6px">' +
+        '<button class="btn small ghost" onclick="collectAiQuote(' + ci + ',' + i + ')">收藏</button></span></div></div>';
+    });
+    html += '</details>';
+  } else if (__aiRun) {
+    var __pg = (b.ai && b.ai.progress) || { done: 0, total: b.chapters.length };
+    html += '<div class="card" style="padding:11px 14px;margin:12px 0"><div class="row" style="gap:8px;align-items:center"><span>✨</span><span class="muted" style="font-size:calc(11.5px * var(--fs))">AI 正在分析全书金句 · ' + __pg.done + '/' + __pg.total + ' 章</span></div></div>';
+  } else {
+    var __nl = !cloudState.loggedIn;
+    html += '<div class="card" style="padding:11px 14px;margin:12px 0"><div class="between">' +
+      '<span class="muted" style="font-size:calc(11.5px * var(--fs))">' + (__nl ? 'AI 金句识别需要先登录' : '这本书还没有做过 AI 金句识别') + '</span>' +
+      '<button class="btn small" onclick="startAiIndex(\'' + b.id + '\')">✨ ' + (__nl ? '去登录' : '开始识别') + '</button></div></div>';
+  }
+
   var pageQuotes = rfPageQuotes(b, ci, pg);
   if (pageQuotes.length) {
     html += '<h2>本页金句 · 自动识别</h2>';
