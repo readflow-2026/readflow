@@ -125,6 +125,15 @@
   .prose mark.hl.type-quote:hover{background:#fbe98a}
   .prose mark.hl.type-point{background:#cfe6f5; box-shadow:inset 0 -2px 0 rgba(60,120,180,.42)}
   .prose mark.hl.type-point:hover{background:#b9d9ee}
+  .book-notes{margin:16px 0 0; padding:14px 15px; border:1px solid var(--line); border-radius:14px; background:var(--card);}
+  .book-notes-head{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px;}
+  .book-notes-head h3{margin:0; font-size:calc(13.5px * var(--fs));}
+  .book-notes-head span{color:var(--sub); font-size:calc(9.5px * var(--fs));}
+  .book-note{padding:9px 0 8px; border-top:1px dashed var(--line); cursor:pointer;}
+  .book-note:hover{background:var(--accent-soft); border-radius:8px; padding-left:7px; padding-right:7px;}
+  .book-note-quote{font-family:var(--serif); font-size:calc(12.5px * var(--fs)); line-height:1.65; color:var(--ink);}
+  .book-note-thought{margin-top:4px; color:var(--sub); font-size:calc(10.8px * var(--fs)); line-height:1.65; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+  .book-note-meta{display:flex; justify-content:space-between; gap:8px; margin-top:5px; color:var(--sub); font-size:calc(9.5px * var(--fs));}
   .quote-line{border-left:3px solid var(--accent); background:var(--accent-soft); padding:10px 12px; border-radius:0 10px 10px 0; margin:12px 0; font-size:calc(14px * var(--fs)); line-height:1.75}
   /* 金句卡 */
   .qcard{border-left:3px solid var(--accent); padding:10px 12px; background:#fffdf8; border:1px solid var(--line); border-radius:12px; margin-bottom:9px}
@@ -2309,6 +2318,9 @@ function viewReader(b){
   });
   html += '</div>';
 
+  // 本书笔记：选中句子写下的笔记 + 旧版关联随笔，统一简略展示
+  html += readerBookNotesMarkup(b);
+
   // 本章金句
   const chQuotes = scanQuotes(ch.body, 4);
   if(chQuotes.length){
@@ -2346,21 +2358,50 @@ function viewReader(b){
   html += '<div class="row" style="gap:8px;margin:16px 0 0">' +
     '<button class="btn ghost small" style="flex:1" onclick="newLinkedEssay(\'' + b.id + '\')">✍️ 写整篇随笔</button></div>';
 
-  const linkedNotes = writings().filter(w => w.sourceBookId === b.id);
-  if(linkedNotes.length){
-    html += '<details class="fold"><summary>本书笔记 · ' + linkedNotes.length + ' 篇</summary>';
-    linkedNotes.forEach(w => {
-      const pv = writingPreview(w.html);
-      html += '<div class="writing-item" onclick="openWriting(\'' + w.id + '\')">' +
-        '<h3>' + esc(w.title || '未命名笔记') + '</h3>' +
-        '<p>' + esc(pv || '空白') + '</p>' +
-        '<div class="meta"><span>第 ' + (Number(w.chapter || 0) + 1) + ' 章 · 第 ' + (Number(w.paraIndex || 0) + 1) + ' 段</span><span>' + fmtWriteTime(w.updatedAt) + '</span></div></div>';
-    });
-    html += '</details>';
-  }
-
   html += '<div class="muted" style="text-align:center;margin:22px 0 6px;font-size:calc(11.5px * var(--fs))">点击段落收藏整段，拖选收藏所选；<span style="color:#b8860b;font-weight:600">黄色＝金句</span> · <span style="color:#3c78b4;font-weight:600">蓝色＝重点</span>，点高亮可查看操作</div>';
   return html;
+}
+
+function readerBookNotesMarkup(b){
+  if(!b) return '';
+  const items = [];
+  (b.quotes || []).forEach(q => {
+    const thought = String(q.thought || '').trim();
+    if(!thought) return;
+    items.push({
+      id: q.id,
+      kind: 'quote',
+      label: q.type === 'point' ? '重点笔记' : '摘录笔记',
+      text: q.text || '',
+      thought,
+      chapter: Number(q.chapter || 0),
+      updatedAt: Number(q.updatedAt || q.at || 0)
+    });
+  });
+  writings().filter(w => w.sourceBookId === b.id).forEach(w => {
+    const preview = writingPreview(w.html);
+    if(!w.title && !preview) return;
+    items.push({
+      id: w.id,
+      kind: 'write',
+      label: '随笔',
+      text: w.title || '未命名随笔',
+      thought: preview || '空白',
+      chapter: Number(w.chapter || 0),
+      updatedAt: Number(w.updatedAt || 0)
+    });
+  });
+  items.sort((a, b) => b.updatedAt - a.updatedAt);
+  if(!items.length) return '';
+  return '<section class="book-notes"><div class="book-notes-head"><h3>本书笔记 · ' + items.length + '</h3><span>简略版</span></div>' +
+    items.map(it => {
+      const action = it.kind === 'quote' ? "openNoteEditor('" + esc(it.id) + "')" : "openWriting('" + esc(it.id) + "')";
+      return '<div class="book-note" role="button" tabindex="0" onclick="' + action + '">' +
+        '<div class="book-note-quote">“' + esc(cut(it.text, 52)) + '”</div>' +
+        '<div class="book-note-thought">' + esc(cut(it.thought, 92)) + '</div>' +
+        '<div class="book-note-meta"><span>' + esc(it.label) + ' · 第 ' + (it.chapter + 1) + ' 章</span><span>' + fmtWriteTime(it.updatedAt) + '</span></div>' +
+        '</div>';
+    }).join('') + '</section>';
 }
 
 /* 把已被收藏的文本渲染成黄色高亮 */
@@ -2587,26 +2628,32 @@ function fallbackCopyText(text, done){
 }
 
 function noteFromSelection(){
-  const text = pendingSel;
+  const text = (pendingSel || '').trim();
   if(!text){ flash('先选中文字'); return; }
   const b = activeBook();
-  const w = {
-    id: uid(), title: '', html: '<p>' + esc(text) + '</p><p><br></p>',
-    font: '', size: 16,
-    sourceBookId: b ? b.id : null,
-    chapter: b ? (b.progress.chapter || 0) : 0,
-    paraIndex: 0,
-    category: 'essay',
-    createdAt: Date.now(), updatedAt: Date.now()
+  if(!b){ flash('先打开一本书'); return; }
+  const chapter = b.progress.chapter || 0;
+  const existing = b.quotes.find(q => q.text === text && (q.chapter || 0) === chapter);
+  if(existing){
+    clearSel();
+    openNoteEditor(existing.id);
+    return;
+  }
+  const q = {
+    id: uid(),
+    text,
+    type: 'quote',
+    chapter,
+    at: Date.now(),
+    thought: '',
+    tags: [],
+    updatedAt: Date.now()
   };
-  writings().unshift(w);
-  state.writings = writings();
+  b.quotes.push(q);
   saveState();
   clearSel();
-  state.editingWriting = w.id;
-  state.view = 'write';
-  render();
-  flash('已新建笔记');
+  openNoteEditor(q.id);
+  flash('已保存到《' + b.title + '》，写下你的笔记');
 }
 let pushTimers = [];
 function stopPush(){
@@ -7095,6 +7142,8 @@ viewReader = function(b){
   });
   if (!paras.length) html += '<p class="muted">（这一页是空的）</p>';
   html += '</div>';
+
+  html += readerBookNotesMarkup(b);
 
   var pageQuotes = rfPageQuotes(b, ci, pg);
   if (pageQuotes.length) {
