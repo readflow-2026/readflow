@@ -129,6 +129,19 @@
   .prose mark.hl.type-quote:hover{background:#fbe98a}
   .prose mark.hl.type-point{background:#cfe6f5; box-shadow:inset 0 -2px 0 rgba(60,120,180,.42)}
   .prose mark.hl.type-point:hover{background:#b9d9ee}
+  .book-notes{margin:16px 0 0; padding:14px 15px; border:1px solid var(--line); border-radius:14px; background:var(--card);}
+  .book-notes-head{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px;}
+  .book-notes-head h3{margin:0; font-size:calc(13.5px * var(--fs));}
+  .book-notes-head span{color:var(--sub); font-size:calc(9.5px * var(--fs));}
+  .book-note{padding:9px 0 8px; border-top:1px dashed var(--line); cursor:pointer;}
+  .book-note:hover{background:var(--accent-soft); border-radius:8px; padding-left:7px; padding-right:7px;}
+  .book-note-row{display:flex; align-items:flex-start; gap:7px;}
+  .book-note-no{flex:none; color:var(--accent); font-family:var(--mono); font-size:calc(11px * var(--fs)); font-weight:700; line-height:1.65;}
+  .book-note-quote{font-family:var(--serif); font-size:calc(12.5px * var(--fs)); line-height:1.65; color:var(--ink);}
+  .book-note-thought{flex:1; color:var(--sub); font-size:calc(10.8px * var(--fs)); line-height:1.65; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+  .book-note-meta{display:flex; justify-content:space-between; gap:8px; margin-top:5px; color:var(--sub); font-size:calc(9.5px * var(--fs));}
+  .inline-note-text{font-weight:700; font-style:italic; border-bottom:1px solid rgba(47,109,79,.35);}
+  .inline-note-ref{margin-left:1px; color:var(--accent); font-family:var(--mono); font-size:calc(8.5px * var(--fs)); font-weight:700; cursor:pointer; vertical-align:super; line-height:1;}
   .quote-line{border-left:3px solid var(--accent); background:var(--accent-soft); padding:10px 12px; border-radius:0 10px 10px 0; margin:12px 0; font-size:calc(14px * var(--fs)); line-height:1.75}
   /* 金句卡 */
   .qcard{border-left:3px solid var(--accent); padding:10px 12px; background:#fffdf8; border:1px solid var(--line); border-radius:12px; margin-bottom:9px}
@@ -1015,6 +1028,24 @@ function normalizeQuote(q){
   };
 }
 
+function normalizeBookNote(n){
+  const src = n && typeof n === 'object' ? n : {};
+  const text = String(src.text || '').trim();
+  if(!text) return null;
+  const tags = Array.isArray(src.tags) ? src.tags : String(src.tags || '').split(/[,，、\s]+/);
+  return {
+    id: src.id || uid(),
+    no: Math.max(0, Number(src.no) || 0),
+    text,
+    thought: String(src.thought || '').trim(),
+    tags: [...new Set(tags.map(t => String(t).trim()).filter(Boolean))].slice(0, 12),
+    chapter: Math.max(0, Number(src.chapter) || 0),
+    paraIndex: Math.max(0, Number(src.paraIndex) || 0),
+    createdAt: Number(src.createdAt) || Date.now(),
+    updatedAt: Number(src.updatedAt) || Number(src.createdAt) || Date.now()
+  };
+}
+
 function normalizeBook(b){
   const src = b && typeof b === 'object' ? b : {};
   const chapters = Array.isArray(src.chapters) && src.chapters.length
@@ -1028,6 +1059,9 @@ function normalizeBook(b){
       })
     : splitChapters(String(src.text || ''));
   const type = src.type === 'note' ? 'note' : 'original';
+  const notes = (Array.isArray(src.notes) ? src.notes : []).map(normalizeBookNote).filter(Boolean)
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  notes.forEach((n, i) => { if(!n.no) n.no = i + 1; });
   return {
     id: src.id || uid(),
     type,
@@ -1045,6 +1079,7 @@ function normalizeBook(b){
     genre: String(src.genre || '未分类').trim().slice(0, 24) || '未分类',
     cover: normalizeCover(src.cover, src.title),
     quotes: (Array.isArray(src.quotes) ? src.quotes : []).map(normalizeQuote).filter(Boolean),
+    notes,
     thought: String(src.thought || ''),
     createdAt: Number(src.createdAt) || Date.now(),
     updatedAt: Number(src.updatedAt) || Date.now()
@@ -1738,8 +1773,9 @@ function shelfDateText(ts){
 function bookSearchText(b){
   const chapters=(b.chapters||[]).map(c=>c.body||'').join(' ');
   const quoteText=(b.quotes||[]).map(q=>[q.text,q.thought,...(q.tags||[])].join(' ')).join(' ');
+  const noteText=(b.notes||[]).map(n=>[n.text,n.thought,...(n.tags||[])].join(' ')).join(' ');
   return [
-    b.title,b.author,b.genre,b.thought,b.text,chapters,quoteText,
+    b.title,b.author,b.genre,b.thought,b.text,chapters,quoteText,noteText,
     shelfDateText(b.createdAt),shelfDateText(b.updatedAt),
     String(b.createdAt||''),String(b.updatedAt||'')
   ].join(' ').toLowerCase();
@@ -2411,6 +2447,7 @@ function viewReader(b){
   html += '<div class="chapter-title">' + esc(ch.title) + '</div>';
   html += '<div class="prose">';
   const chQuotesAll = b.quotes.filter(q => (q.chapter || 0) === chIndex);
+  const chNotesAll = (b.notes || []).filter(n => (n.chapter || 0) === chIndex);
   paras.forEach((p, pi) => {
     const im = p.match(/^\s*\[\[IMG:([A-Za-z0-9_-]+)\]\]\s*$/);
     if(im){
@@ -2422,7 +2459,7 @@ function viewReader(b){
       }
       return;
     }
-    html += '<p data-para="' + pi + '">' + renderParaWithHighlights(p, chQuotesAll) + '</p>';
+    html += '<p data-para="' + pi + '">' + renderParaWithNotes(p, chQuotesAll, chNotesAll) + '</p>';
   });
   html += '</div>';
 
@@ -2703,28 +2740,167 @@ function fallbackCopyText(text, done){
   }catch(e){ flash('复制失败'); }
 }
 
+function readerBookNotesMarkup(b){
+  if(!b) return '';
+  const items = [];
+  (b.notes || []).forEach(n => {
+    items.push({
+      id: n.id,
+      kind: 'note',
+      no: Number(n.no) || 0,
+      label: '笔记',
+      thought: String(n.thought || '').trim(),
+      chapter: Number(n.chapter || 0),
+      updatedAt: Number(n.updatedAt || n.createdAt || 0)
+    });
+  });
+  (b.quotes || []).forEach(q => {
+    const thought = String(q.thought || '').trim();
+    if(!thought) return;
+    items.push({
+      id: q.id,
+      kind: 'quote',
+      no: 0,
+      label: q.type === 'point' ? '旧重点笔记' : '旧摘录笔记',
+      thought,
+      chapter: Number(q.chapter || 0),
+      updatedAt: Number(q.updatedAt || q.at || 0)
+    });
+  });
+  writings().filter(w => w.sourceBookId === b.id).forEach(w => {
+    const preview = writingPreview(w.html);
+    if(!w.title && !preview) return;
+    items.push({
+      id: w.id,
+      kind: 'write',
+      no: 0,
+      label: '关联随笔',
+      thought: (w.title ? w.title + ' · ' : '') + (preview || '空白'),
+      chapter: Number(w.chapter || 0),
+      updatedAt: Number(w.updatedAt || 0)
+    });
+  });
+  items.sort((a, b) => b.updatedAt - a.updatedAt);
+  if(!items.length) return '';
+  return '<section class="book-notes"><div class="book-notes-head"><h3>本书笔记 · ' + items.length + '</h3><span>简略版</span></div>' +
+    items.map(it => {
+      const action = it.kind === 'note'
+        ? "openBookNoteEditor('" + esc(it.id) + "')"
+        : (it.kind === 'quote' ? "openNoteEditor('" + esc(it.id) + "')" : "openWriting('" + esc(it.id) + "')");
+      return '<div class="book-note" role="button" tabindex="0" onclick="' + action + '">' +
+        '<div class="book-note-row"><span class="book-note-no">' + (it.no ? '[' + it.no + ']' : '·') + '</span>' +
+        '<span class="book-note-thought">' + esc(cut(it.thought || '（还没有写内容）', 92)) + '</span></div>' +
+        '<div class="book-note-meta"><span>' + esc(it.label) + ' · 第 ' + (it.chapter + 1) + ' 章</span><span>' + fmtWriteTime(it.updatedAt) + '</span></div>' +
+        '</div>';
+    }).join('') + '</section>';
+}
+
+function renderParaWithNotes(text, quotes, notes){
+  const hits = [];
+  (notes || []).forEach(n => {
+    const needle = String(n.text || '').trim();
+    if(needle.length < 2) return;
+    const idx = text.indexOf(needle);
+    if(idx < 0) return;
+    hits.push({ start: idx, end: idx + needle.length, kind: 'note', note: n });
+  });
+  (quotes || []).forEach(q => {
+    const needle = (q.text || '').trim();
+    if(needle.length < 2) return;
+    const idx = text.indexOf(needle);
+    if(idx < 0) return;
+    hits.push({ start: idx, end: idx + needle.length, kind: 'quote', quote: q });
+  });
+  if(!hits.length) return esc(text);
+  hits.sort((a, b) => a.start - b.start || (a.kind === 'note' ? -1 : 1));
+  const merged = [];
+  for(const h of hits){
+    if(merged.length && h.start < merged[merged.length - 1].end) continue;
+    merged.push(h);
+  }
+  let out = '', pos = 0;
+  for(const h of merged){
+    out += esc(text.slice(pos, h.start));
+    const segment = esc(text.slice(h.start, h.end));
+    if(h.kind === 'note'){
+      const note = h.note;
+      out += '<strong><em class="inline-note-text" data-note-id="' + esc(note.id) + '">' + segment + '</em></strong>' +
+        '<sup class="inline-note-ref" data-note-id="' + esc(note.id) + '" onclick="openBookNoteEditor(\'' + esc(note.id) + '\')" title="第 ' + (Number(note.no) || 0) + ' 条笔记">[' + (Number(note.no) || 0) + ']</sup>';
+    }else{
+      const q = h.quote;
+      out += '<mark class="hl type-' + (q.type === 'point' ? 'point' : 'quote') + '" data-qid="' + q.id + '" title="点击取消收藏">' + segment + '</mark>';
+    }
+    pos = h.end;
+  }
+  out += esc(text.slice(pos));
+  return out;
+}
+
+function nextBookNoteNo(b){
+  return Math.max(0, ...(b.notes || []).map(n => Number(n.no) || 0)) + 1;
+}
+
+function findBookNoteById(noteId){
+  for(const b of state.books){
+    const note = (b.notes || []).find(n => n.id === noteId);
+    if(note) return { book: b, note };
+  }
+  return null;
+}
+
+function openBookNoteEditor(noteId){
+  const found = findBookNoteById(noteId);
+  if(!found) return;
+  const { book: b, note: n } = found;
+  openSheet('<div class="sheet-head"><h3>第 ' + n.no + ' 条笔记</h3><button class="sheet-close" onclick="closeSheet()">×</button></div>' +
+    '<div class="muted" style="font-size:calc(11px * var(--fs));margin-bottom:12px">《' + esc(b.title) + '》 · 第 ' + (Number(n.chapter || 0) + 1) + ' 章</div>' +
+    '<div class="field"><label>笔记</label><textarea id="bookNoteThought" rows="6" placeholder="写下这段文字带给你的想法…">' + esc(n.thought || '') + '</textarea></div>' +
+    '<div class="field"><label>标签（用逗号分隔）</label><input type="text" id="bookNoteTags" value="' + esc((n.tags || []).join(', ')) + '" placeholder="例如：自我, 阅读方法"></div>' +
+    '<div class="row" style="gap:8px"><button class="btn plain" style="flex:1" onclick="closeSheet()">取消</button>' +
+    '<button class="btn" style="flex:1.4" onclick="saveBookNote(\'' + n.id + '\')">保存笔记</button></div>');
+}
+
+function saveBookNote(noteId){
+  const found = findBookNoteById(noteId);
+  if(!found) return;
+  found.note.thought = ($('#bookNoteThought')?.value || '').trim();
+  found.note.tags = [...new Set(($('#bookNoteTags')?.value || '').split(/[,，、\s]+/).map(x => x.trim()).filter(Boolean))].slice(0, 12);
+  found.note.updatedAt = Date.now();
+  saveState();
+  closeSheet();
+  render(true);
+  flash('笔记已保存');
+}
+
 function noteFromSelection(){
-  const text = pendingSel;
+  const text = (pendingSel || '').replace(/\s+/g, ' ').trim();
   if(!text){ flash('先选中文字'); return; }
   const b = activeBook();
-  const w = {
-    id: uid(), title: '', html: '<p>' + esc(text) + '</p><p><br></p>',
-    font: '', size: 16,
-    sourceBookId: b ? b.id : null,
-    chapter: b ? (b.progress.chapter || 0) : 0,
+  if(!b){ flash('先打开一本书'); return; }
+  const chapter = b.progress.chapter || 0;
+  const existing = (b.notes || []).find(n => n.text === text && (n.chapter || 0) === chapter);
+  if(existing){
+    clearSel();
+    openBookNoteEditor(existing.id);
+    return;
+  }
+  const note = {
+    id: uid(),
+    no: nextBookNoteNo(b),
+    text,
+    thought: '',
+    tags: [],
+    chapter,
     paraIndex: 0,
-    category: 'essay',
-    createdAt: Date.now(), updatedAt: Date.now()
+    createdAt: Date.now(),
+    updatedAt: Date.now()
   };
-  writings().unshift(w);
-  state.writings = writings();
+  b.notes = b.notes || [];
+  b.notes.push(note);
   saveState();
   clearSel();
-  state.editingWriting = w.id;
-  pushViewHistory(state.view);
-  state.view = 'write';
-  render();
-  flash('已新建笔记');
+  openBookNoteEditor(note.id);
+  flash('已保存到《' + b.title + '》，写下你的笔记');
 }
 let pushTimers = [];
 function stopPush(){
@@ -4161,40 +4337,37 @@ function fmtWriteTime(ts){
 }
 
 function noteForAnchor(bookId, chapter, paraIndex){
-  return writings().find(w => w.sourceBookId === bookId && w.chapter === chapter && w.paraIndex === paraIndex) || null;
+  const b = state.books.find(x => x.id === bookId);
+  return b ? ((b.notes || []).find(n => (n.chapter || 0) === chapter && (n.paraIndex || 0) === paraIndex) || null) : null;
 }
 
 function openAnchorNote(bookId, chapter, paraIndex){
   const existing = noteForAnchor(bookId, chapter, paraIndex);
   if(existing){
-    state.editingWriting = existing.id;
-    pushViewHistory(state.view);
-    state.view = 'write';
-    render();
+    openBookNoteEditor(existing.id);
     return;
   }
   const b = state.books.find(x => x.id === bookId);
   const ch = b && b.chapters[chapter];
   const paras = ch ? ch.body.split(/\n+/).filter(p => p.trim()) : [];
   const picked = (paras[paraIndex] || '').trim();
-  const isImgToken = IMG_TOKEN_RE.test(picked);
-  const quote = isImgToken ? '' : picked.slice(0, 200);
-  const w = {
+  if(!b || !picked || IMG_TOKEN_RE.test(picked)){ flash('这段不能写笔记'); return; }
+  const note = {
     id: uid(),
-    title: '',
-    html: quote ? '<p>' + esc(quote) + '</p><p><br></p>' : (isImgToken ? '<p>（本章插图）</p><p><br></p>' : ''),
-    font: '', size: 16,
-    sourceBookId: bookId, chapter, paraIndex,
-    category: 'essay',
-    createdAt: Date.now(), updatedAt: Date.now()
+    no: nextBookNoteNo(b),
+    text: picked,
+    thought: '',
+    tags: [],
+    chapter,
+    paraIndex,
+    createdAt: Date.now(),
+    updatedAt: Date.now()
   };
-  writings().unshift(w);
-  state.writings = writings();
+  b.notes = b.notes || [];
+  b.notes.push(note);
   saveState();
-  state.editingWriting = w.id;
-  state.view = 'write';
-  render();
-  flash('已新建笔记，继续写吧');
+  openBookNoteEditor(note.id);
+  flash('已在这段旁留下一条笔记');
 }
 
 function newLinkedEssay(bookId){
@@ -7311,6 +7484,7 @@ viewReader = function(b){
   html += '<div class="chapter-title">' + esc(ch.title) + '</div>';
   html += '<div class="prose">';
   var chQuotesAll = b.quotes.filter(function(q){ return (q.chapter || 0) === ci; });
+  var chNotesAll = (b.notes || []).filter(function(n){ return (n.chapter || 0) === ci; });
   paras.forEach(function(p, pi){
     const im = p.match(/^\s*\[\[IMG:([A-Za-z0-9_-]+)\]\]\s*$/);
     if(im){
@@ -7322,10 +7496,12 @@ viewReader = function(b){
       }
       return;
     }
-    html += '<p>' + renderParaWithHighlights(p, chQuotesAll) + '</p>';
+    html += '<p>' + renderParaWithNotes(p, chQuotesAll, chNotesAll) + '</p>';
   });
   if (!paras.length) html += '<p class="muted">（这一页是空的）</p>';
   html += '</div>';
+
+  html += readerBookNotesMarkup(b);
 
   var pageQuotes = rfPageQuotes(b, ci, pg);
   if (pageQuotes.length) {
@@ -7368,7 +7544,7 @@ viewReader = function(b){
     });
   }
 
-  html += '<div class="muted" style="text-align:center;margin:22px 0 6px;font-size:calc(11.5px * var(--fs))">左右滑动或点页码翻页 · 目录可跳章/跳页 · 🔖 给当前页加书签<br>点击段落收藏整段，拖选收藏所选；<span style="color:#b8860b;font-weight:var(--fw-md)">黄色＝金句</span> · <span style="color:#3c78b4;font-weight:var(--fw-md)">蓝色＝重点</span></div>';
+  html += '<div class="muted" style="text-align:center;margin:22px 0 6px;font-size:calc(11.5px * var(--fs))">左右滑动或点页码翻页 · 目录可跳章/跳页 · 🔖 给当前页加书签<br>拖选一句话后点「写笔记」，正文会加粗斜体并标上序号；<span style="color:#b8860b;font-weight:var(--fw-md)">黄色＝金句</span> · <span style="color:#3c78b4;font-weight:var(--fw-md)">蓝色＝重点</span></div>';
   return html;
 };
 
