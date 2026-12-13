@@ -4293,6 +4293,13 @@ function openBookMenu(id){
     '<div class="field"><label>阅读状态</label><div class="row" style="gap:6px">' +
     ['reading', 'wish', 'done'].map(k => '<button class="btn ' + (b.status === k ? '' : 'plain') + ' small" style="flex:1" onclick="setBookStatus(\'' + b.id + '\',\'' + k + '\')">' + STATUS_LABELS[k] + '</button>').join('') +
     '</div></div>' +
+    (function(){
+      const ai = b.ai || {};
+      const done = ai.quotes && Object.keys(ai.quotes).length;
+      if(ai.status === 'running') return '<button class="btn ghost" style="width:100%;margin-bottom:8px" disabled>✨ AI 识别中… ' + ((ai.progress && ai.progress.done) || 0) + '/' + b.chapters.length + '</button>';
+      if(done) return '<button class="btn ghost" style="width:100%;margin-bottom:8px" onclick="startAiIndex(\'' + b.id + '\')">✨ 重新识别金句（已有 ' + done + ' 章）</button>';
+      return '<button class="btn" style="width:100%;margin-bottom:8px" onclick="startAiIndex(\'' + b.id + '\')">✨ AI 识别全书金句</button>';
+    })() +
     '<button class="btn ghost" style="width:100%;margin-bottom:8px" onclick="newLinkedEssay(\'' + b.id + '\')">✍️ 写整本书的随笔</button>' +
     '<button class="btn ghost" style="width:100%;margin-bottom:8px" onclick="openCoverSheet(\'' + b.id + '\')">更换封面</button>' +
     '<button class="btn plain" style="width:100%;margin-bottom:8px" onclick="openBookInfoEditor(\'' + b.id + '\')">编辑书名与作者</button>' +
