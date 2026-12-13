@@ -2580,10 +2580,11 @@ function viewReader(b){
     html += '<div class="card" style="padding:11px 14px;margin:12px 0"><div class="row" style="gap:8px;align-items:center">' +
       '<span style="font-size:14px">✨</span>' +
       '<span class="muted" style="font-size:calc(11.5px * var(--fs))">AI 正在分析全书金句 · ' + pg.done + '/' + pg.total + ' 章，本章稍后出现</span></div></div>';
-  } else if(cloudState.loggedIn){
+  } else {
+    const notLogged = !cloudState.loggedIn;
     html += '<div class="card" style="padding:11px 14px;margin:12px 0"><div class="between">' +
-      '<span class="muted" style="font-size:calc(11.5px * var(--fs))">这本书还没有做过 AI 金句识别</span>' +
-      '<button class="btn small" onclick="startAiIndex(\'' + b.id + '\')">✨ 开始识别</button></div></div>';
+      '<span class="muted" style="font-size:calc(11.5px * var(--fs))">' + (notLogged ? 'AI 金句识别需要先登录' : '这本书还没有做过 AI 金句识别') + '</span>' +
+      '<button class="btn small" onclick="startAiIndex(\'' + b.id + '\')">✨ ' + (notLogged ? '去登录' : '开始识别') + '</button></div></div>';
   }
 
   html += '<div class="divider"></div><div class="row" style="gap:10px">' +
