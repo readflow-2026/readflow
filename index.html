@@ -6938,6 +6938,206 @@ setTimeout(function () {
 }, 900);
 /* ===== [新手引导] 结束 ===== */
 
+/* ===== [写作页] 工具栏改造 =====
+   1) 去掉两个含义不明的按钮：❝（引用块）、•（列表）
+   2) 字号、字体、颜色都只作用于【选中的文字】，不再整篇改
+   3) 新增「撤回」按钮（自带撤销栈，不依赖浏览器 execCommand 的实现差异）
+   只重绑定 viewWritingEditor / bindWritingEditor / formatText，其余是新函数。 */
+
+var rfWriteHist = [];
+var rfWriteLastHtml = '';
+var rfWritePushTimer = null;
+
+function rfWriteInitHist() {
+  var body = $('#wBody');
+  if (!body) return;
+  rfWriteHist = [];
+  rfWriteLastHtml = body.innerHTML;
+}
+
+/* 把「当前内容」记进撤销栈（比较后再压入，避免重复） */
+function rfWritePush() {
+  var body = $('#wBody');
+  if (!body) return;
+  var now = body.innerHTML;
+  if (now === rfWriteLastHtml) return;
+  rfWriteHist.push(rfWriteLastHtml);
+  if (rfWriteHist.length > 60) rfWriteHist.shift();
+  rfWriteLastHtml = now;
+}
+
+function rfWriteSchedulePush() {
+  clearTimeout(rfWritePushTimer);
+  rfWritePushTimer = setTimeout(rfWritePush, 500);
+}
+
+function rfWriteUndo() {
+  var body = $('#wBody');
+  if (!body) return;
+  rfWritePush();                       /* 先把可能未入栈的改动补记 */
+  if (!rfWriteHist.length) { flash('已经退到最早了'); return; }
+  var prev = rfWriteHist.pop();
+  body.innerHTML = prev;
+  rfWriteLastHtml = prev;
+  saveWriting(false);
+  flash('已撤回一步');
+}
+
+/* 取正文里有效的选区（没有选中就提示） */
+function rfWriteRange() {
+  var body = $('#wBody');
+  if (!body) return null;
+  var sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) { flash('先选中要修改的文字'); return null; }
+  var range = sel.getRangeAt(0);
+  if (!body.contains(range.commonAncestorContainer)) { flash('先在正文里选中文字'); return null; }
+  if (range.collapsed) { flash('先选中要修改的文字'); return null; }
+  return range;
+}
+
+/* 给选区里的每个文本节点各套一层 span。
+   为什么不用 extractContents 包一层：
+   选区里如果已经有带 font-family 的内层 span，外层 span 会被内层样式盖掉，
+   看起来就是「改了没反应」。逐文本节点包，新 span 离文字最近，一定能生效。 */
+function rfWriteStyleSelection(styles) {
+  var range = rfWriteRange();
+  if (!range) return false;
+
+  var root = range.commonAncestorContainer;
+  if (root.nodeType === 3) root = root.parentNode;
+  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  var nodes = [], n;
+  while ((n = walker.nextNode())) {
+    if (!n.nodeValue || !n.nodeValue.trim()) continue;
+    try { if (!range.intersectsNode(n)) continue; } catch (e) { continue; }
+    nodes.push(n);
+  }
+  if (!nodes.length) { flash('先在正文里选中文字'); return false; }
+
+  var made = [];
+  nodes.forEach(function (textNode) {
+    var s = textNode.nodeValue;
+    var start = textNode === range.startContainer ? range.startOffset : 0;
+    var end = textNode === range.endContainer ? range.endOffset : s.length;
+    if (end <= start) return;
+    var target = textNode;
+    if (start > 0 || end < s.length) {
+      textNode.splitText(end);
+      target = textNode.splitText(start);
+    }
+    var span = document.createElement('span');
+    Object.keys(styles).forEach(function (k) { span.style[k] = styles[k]; });
+    target.parentNode.insertBefore(span, target);
+    span.appendChild(target);
+    made.push(span);
+  });
+
+  if (!made.length) { flash('这段没有文字可改'); return false; }
+
+  /* 尽量把选区还原到刚改过的这些文字上 */
+  try {
+    var first = made[0], last = made[made.length - 1];
+    var nr = document.createRange();
+    nr.setStart(first.firstChild, 0);
+    nr.setEnd(last.lastChild, last.lastChild.nodeValue.length);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(nr);
+  } catch (e) { /* 选区还原失败不影响结果 */ }
+
+  saveWriting(false);
+  rfWritePush();
+  return true;
+}
+
+function rfSelSize(px) {
+  if (!px) return;
+  rfWriteStyleSelection({ fontSize: px + 'px' });
+}
+
+function rfSelFont(name) {
+  if (!name) return;
+  rfWriteStyleSelection({ fontFamily: name });
+}
+
+function rfSelColor(hex) {
+  if (!hex) return;
+  rfWriteStyleSelection({ color: hex });
+}
+
+/* ---------- 工具栏 ---------- */
+viewWritingEditor = function () {
+  var w = getWriting(state.editingWriting);
+  if (!w) return viewWriteList();
+  if (!w.size) w.size = 16;
+  var baseCss = 'font-size:' + (w.size || 16) + 'px' + (w.font ? ';font-family:' + w.font : '');
+
+  var sizeOptions = '<option value="">字号</option>' +
+    WRITING_SIZES.map(function (v) { return '<option value="' + v + '">' + v + 'px</option>'; }).join('');
+  var fontOptions = '<option value="">字体</option>' +
+    WRITING_FONTS.map(function (f) {
+      return '<option value="' + esc(f[0]) + '">' + esc(f[1]) + '</option>';
+    }).join('');
+
+  return '<div class="page">' +
+    '<div class="writing-head">' +
+    '<button class="btn small plain" onclick="closeWriting()">← 返回</button>' +
+    '<span class="saved" id="writeSaved">' + (w.updatedAt ? '已保存 ' + fmtWriteTime(w.updatedAt) : '') + '</span>' +
+    '<button class="btn small ghost" onclick="saveWriting(true)">保存</button>' +
+    '</div>' +
+    noteSourceBar(w) +
+    '<div class="row" style="gap:8px;margin-bottom:8px">' +
+    '<button class="btn small plain" onclick="openLinkBook(\'' + w.id + '\')">' + (w.sourceBookId ? '更换原著' : '关联原著') + '</button>' +
+    '<button class="btn small ' + (writeUI.matOpen ? '' : 'plain') + '" onclick="toggleWriteMat()">' + (writeUI.matOpen ? '收起素材' : '素材库') + '</button>' +
+    '</div>' +
+    '<div class="write-split"><div class="write-main">' +
+    '<input class="writing-title" id="wTitle" placeholder="标题" value="' + esc(w.title || '') + '">' +
+    '<div class="editor-toolbar">' +
+    '<select id="wSizeSel" title="选中文字后改字号" onchange="rfSelSize(+this.value); this.value=\'\';" style="width:auto">' + sizeOptions + '</select>' +
+    '<select id="wFontSel" title="选中文字后改字体" onchange="rfSelFont(this.value); this.value=\'\';" style="width:auto">' + fontOptions + '</select>' +
+    '<input type="color" id="wColor" value="#2f2b26" title="选中文字后改颜色" onchange="rfSelColor(this.value)" ' +
+    'style="width:34px;height:32px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer">' +
+    '<button onmousedown="event.preventDefault()" onclick="formatText(\'bold\')" title="加粗"><b>B</b></button>' +
+    '<button onmousedown="event.preventDefault()" onclick="formatText(\'italic\')" title="斜体"><i>I</i></button>' +
+    '<button onmousedown="event.preventDefault()" onclick="formatText(\'underline\')" title="下划线"><u>U</u></button>' +
+    '<button onmousedown="event.preventDefault()" onclick="formatText(\'removeFormat\')" title="清除格式">Tx</button>' +
+    '<button onmousedown="event.preventDefault()" onclick="rfWriteUndo()" title="撤回（Ctrl+Z）">↶ 撤回</button>' +
+    '</div>' +
+    '<div class="writing-body" id="wBody" contenteditable="true" data-placeholder="在这里写……" style="' + baseCss + '">' + (w.html || '') + '</div>' +
+    '</div>' + (writeUI.matOpen ? writeMatPanel(w) : '') + '</div>' +
+    '<div class="muted" style="font-size:calc(11px * var(--fs));margin-top:10px;line-height:1.8">' +
+    '改字号 / 字体 / 颜色前，先<b>选中要改的文字</b>；只想改几个字就只选那几个字。</div>' +
+    '<div class="row" style="gap:8px;margin-top:16px"><button class="btn small warn" style="flex:1" onclick="deleteWriting(\'' + w.id + '\')">删除这篇</button></div>' +
+    '</div>';
+};
+
+/* Ctrl/Cmd+Z 也走自己的撤销栈，和按钮一致 */
+document.addEventListener('keydown', function (e) {
+  if (state.view !== 'write' || !state.editingWriting) return;
+  var mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
+    e.preventDefault();
+    rfWriteUndo();
+  }
+});
+
+/* 绑定：在原有输入监听之外，补上撤销栈的记录 */
+var rfBaseBindWriting = bindWritingEditor;
+bindWritingEditor = function () {
+  rfBaseBindWriting.apply(this, arguments);
+  rfWriteInitHist();
+  var body = $('#wBody');
+  if (body) body.addEventListener('input', rfWriteSchedulePush);
+};
+
+/* 格式化命令后也记一步，保证「撤回」能退掉加粗这类操作 */
+var rfBaseFormatText = formatText;
+formatText = function (cmd, val) {
+  rfBaseFormatText(cmd, val);
+  rfWritePush();
+};
+/* ===== [写作页] 结束 ===== */
+
 </script>
 </body>
 </html>
