@@ -3180,7 +3180,7 @@ let scanState = { lines: [], pair: {}, mode: 'page', busy: false, img: '' };
 
 /* OCR_ADAPTER：真接云函数时把 demo 改成 false，并初始化 window.cloudbaseApp */
 const OCR_ADAPTER = {
-  demo: true,
+  demo: false,
   async recognize(dataUrl){
     if(OCR_ADAPTER.demo || !window.cloudbaseApp){
       await new Promise(r => setTimeout(r, 450));
@@ -3196,6 +3196,7 @@ const OCR_ADAPTER = {
       const base64 = String(dataUrl || '').split(',')[1];
       const r = await window.cloudbaseApp.callFunction({ name: 'ocr', data: { imageBase64: base64 } });
       const d = (r && r.result) || {};
+      if(d.ok === false) return { lines: [], note: d.error || '识别服务返回错误' };
       return {
         lines: (d.lines || []).map(x => ({ kind: x.kind === 'hand' ? 'h' : 'p', text: x.text, y: +x.y || 0, conf: +x.conf || 0 })),
         note: d.note || ''
@@ -3246,9 +3247,16 @@ async function runOCR(){
   }
   const tip = $('#scanTip');
   if(tip) tip.textContent = '识别中…';
-  const r = await OCR_ADAPTER.recognize(scanState.img);
+  let r;
+  try{
+    r = await OCR_ADAPTER.recognize(scanState.img);
+  }catch(e){
+    r = { lines: [], note: '识别失败：' + (e && e.message ? e.message : e) };
+  }
+  const got = (r.lines || []).length;
   scanIngest(r);
-  if(tip) tip.textContent = r.note ? '识别完成（' + r.note + '）' : '识别完成';
+  if(tip) tip.textContent = got ? ('识别完成：印刷 ' + (r.lines || []).filter(x => x.kind !== 'h').length + ' 行 · 手写 ' + (r.lines || []).filter(x => x.kind === 'h').length + ' 行') : ('没识别到文字' + (r.note ? '（' + r.note + '）' : ''));
+  if(!got) flash('没识别到文字' + (r.note ? '：' + r.note : '，换个光线重拍试试'));
 }
 
 function scanIngest(r){
@@ -3424,6 +3432,7 @@ function cloudInit(){
     });
     tcbAuth = (typeof tcbApp.auth === 'function') ? tcbApp.auth() : tcbApp.auth;
     tcbDb = tcbApp.database();
+    window.cloudbaseApp = tcbApp;   // 供 OCR 等云函数调用
   }
   return tcbApp;
 }
