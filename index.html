@@ -1079,6 +1079,14 @@ function normalizeBook(b){
     genre: String(src.genre || '未分类').trim().slice(0, 24) || '未分类',
     cover: normalizeCover(src.cover, src.title),
     quotes: (Array.isArray(src.quotes) ? src.quotes : []).map(normalizeQuote).filter(Boolean),
+    ai: (src.ai && typeof src.ai === 'object') ? {
+      status: ['none', 'running', 'done', 'failed'].includes(src.ai.status) ? src.ai.status : 'none',
+      progress: {
+        done: Number(src.ai.progress && src.ai.progress.done) || 0,
+        total: Number(src.ai.progress && src.ai.progress.total) || 0
+      },
+      quotes: (src.ai.quotes && typeof src.ai.quotes === 'object') ? src.ai.quotes : {}
+    } : { status: 'none', progress: { done: 0, total: 0 }, quotes: {} },
     notes,
     thought: String(src.thought || ''),
     createdAt: Number(src.createdAt) || Date.now(),
@@ -1451,6 +1459,78 @@ function splitSentences(text){
     .split(/(?<=[。！？；!?;])|\n+/)
     .map(s => s.trim())
     .filter(s => s.length > 0);
+}
+
+/* ---------- AI 金句识别（云函数 goldExtract） ---------- */
+function aiReady(){
+  return !!(cloudConfigured() && tcbApp && cloudState.loggedIn);
+}
+
+async function aiExtractChapter(bookId, chIndex){
+  const b = state.books.find(x => x.id === bookId);
+  if(!b) throw new Error('书不存在');
+  const ch = b.chapters[chIndex];
+  if(!ch || !ch.body || ch.body.length < 80) return false;
+  const res = await tcbApp.callFunction({
+    name: 'goldExtract',
+    data: { text: ch.body, title: ch.title, book: b.title }
+  });
+  const r = res && res.result;
+  if(!r || !r.ok) throw new Error((r && r.error) || '识别失败');
+  if(!b.ai) b.ai = { status: 'running', progress: { done: 0, total: b.chapters.length }, quotes: {} };
+  b.ai.quotes[chIndex] = r.quotes;
+  return true;
+}
+
+async function startAiIndex(bookId){
+  if(!aiReady()){ flash('AI 识别需要先登录云同步'); return; }
+  const b = state.books.find(x => x.id === bookId);
+  if(!b) return;
+  if(b.ai && b.ai.status === 'running'){ flash('正在识别中，稍等'); return; }
+  if(!b.ai) b.ai = { status: 'none', progress: { done: 0, total: 0 }, quotes: {} };
+  const total = b.chapters.length;
+  b.ai.status = 'running';
+  b.ai.progress = { done: 0, total };
+  saveState();
+  render(true);
+  let okCount = 0, failCount = 0;
+  for(let i = 0; i < total; i++){
+    if(b.ai.quotes && b.ai.quotes[i] && b.ai.quotes[i].length){
+      b.ai.progress.done = i + 1;
+      continue;
+    }
+    try{
+      const ok = await aiExtractChapter(bookId, i);
+      if(ok) okCount++; else failCount++;
+    }catch(e){
+      failCount++;
+      console.warn('AI 识别失败 ch' + i, e);
+    }
+    b.ai.progress.done = i + 1;
+    saveState();
+    if(state.view === 'read') render(true);
+  }
+  b.ai.status = (okCount || Object.keys(b.ai.quotes || {}).length) ? 'done' : 'failed';
+  saveState();
+  render(true);
+  flash(failCount ? ('识别完成，' + failCount + ' 章失败') : 'AI 金句识别完成');
+}
+
+function collectAiQuote(chIndex, idx){
+  const b = activeBook();
+  if(!b) return;
+  const list = (b.ai && b.ai.quotes && b.ai.quotes[chIndex]) || [];
+  const q = list[idx];
+  if(!q) return;
+  const text = q.text.replace(/\s+/g, ' ').trim();
+  if(b.quotes.some(x => x.text === text)){ flash('这条已经收藏过啦'); return; }
+  b.quotes.push({
+    id: uid(), text, type: 'quote', chapter: chIndex, at: Date.now(),
+    thought: q.reason || '', tags: ['AI精选'], updatedAt: Date.now()
+  });
+  saveState();
+  render(true);
+  flash('已收藏 ✨');
 }
 
 /* 金句打分：规则版。后期可替换为 AI_ADAPTER.score(text) */
@@ -2463,18 +2543,27 @@ function viewReader(b){
   });
   html += '</div>';
 
-  // 本章金句
-  const chQuotes = scanQuotes(ch.body, 4);
-  if(chQuotes.length){
-    html += '<details class="fold"><summary>本章金句 · 自动识别（' + chQuotes.length + '）</summary>';
-    chQuotes.forEach((q, i) => {
-      html += '<div class="qcard"><div class="qt">“' + esc(q) + '”</div>' +
-        '<div class="qm"><span>规则引擎 · 自动识别</span>' +
+  // 本章金句（AI 识别结果优先，没有则显示状态/入口）
+  const aiQ = (b.ai && b.ai.quotes && b.ai.quotes[chIndex]) || null;
+  const aiRunning = b.ai && b.ai.status === 'running';
+  if(aiQ && aiQ.length){
+    html += '<details class="fold"><summary>本章金句 · AI 精选（' + aiQ.length + '）</summary>';
+    aiQ.forEach((q, i) => {
+      html += '<div class="qcard"><div class="qt">“' + esc(q.text) + '”</div>' +
+        '<div class="qm"><span>★ ' + Number(q.score).toFixed(1) + (q.reason ? ' · ' + esc(q.reason) : '') + '</span>' +
         '<span style="display:flex;gap:6px">' +
-        '<button class="btn small ghost" onclick="copyCiteByIndex(' + chIndex + ',' + i + ')">复制引用</button>' +
-        '<button class="btn small ghost" onclick="collectQuote(' + chIndex + ',' + i + ')">收藏</button></span></div></div>';
+        '<button class="btn small ghost" onclick="collectAiQuote(' + chIndex + ',' + i + ')">收藏</button></span></div></div>';
     });
     html += '</details>';
+  } else if(aiRunning){
+    const pg = b.ai.progress || { done: 0, total: b.chapters.length };
+    html += '<div class="card" style="padding:11px 14px;margin:12px 0"><div class="row" style="gap:8px;align-items:center">' +
+      '<span style="font-size:14px">✨</span>' +
+      '<span class="muted" style="font-size:calc(11.5px * var(--fs))">AI 正在分析全书金句 · ' + pg.done + '/' + pg.total + ' 章，本章稍后出现</span></div></div>';
+  } else if(cloudState.loggedIn){
+    html += '<div class="card" style="padding:11px 14px;margin:12px 0"><div class="between">' +
+      '<span class="muted" style="font-size:calc(11.5px * var(--fs))">这本书还没有做过 AI 金句识别</span>' +
+      '<button class="btn small" onclick="startAiIndex(\'' + b.id + '\')">✨ 开始识别</button></div></div>';
   }
 
   html += '<div class="divider"></div><div class="row" style="gap:10px">' +
@@ -4142,6 +4231,9 @@ function doImport(){
   flash('《' + book.title + '》已上架，共 ' + book.chapters.length + ' 章' + (nImgs ? '、' + nImgs + ' 幅插图' : ''));
   state.view = 'shelf';
   render();
+  if(cloudState.loggedIn){
+    setTimeout(() => { startAiIndex(book.id); }, 800);
+  }
 }
 
 /* ---------- 设置 ---------- */
