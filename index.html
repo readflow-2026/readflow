@@ -3113,18 +3113,32 @@ function cut(s, n){ s = String(s); return s.length > n ? s.slice(0, n) + '…' :
 
 /* ---------- 纸条 / 扫描 ---------- */
 function viewScan(){
-  return '<h2>纸质摘录 · 纸条识别</h2>' +
-    '<div class="card"><div class="muted" style="margin-bottom:12px">拍下书页或手写笔记，识别后存入摘录。</div>' +
-    '<div class="drop" onclick="document.getElementById(\'fileImg\').click()">📷 点击上传图片<br><span style="font-size:calc(11px * var(--fs))">支持 jpg / png，本地处理不上传</span></div>' +
-    '<input type="file" id="fileImg" accept="image/*" style="display:none" onchange="handleImage(event)">' +
-    '<div id="previewBox" style="margin-top:12px"></div>' +
-    '<div class="field" style="margin-top:14px"><label>识别结果（可编辑） <span class="pill" style="background:#fbe9d6;color:#b5651d">演示数据</span></label>' +
-    '<textarea id="ocrText" rows="4" placeholder="上传图片后点击「识别」，结果会出现在这里"></textarea></div>' +
-    '<div class="row" style="gap:8px"><button class="btn" style="flex:1" onclick="runOCR()">识别文本</button>' +
-    '<button class="btn ghost" style="flex:1" onclick="saveOCR()">存入摘录</button></div></div>' +
-    '<div class="card"><div class="muted" style="font-size:calc(11.5px * var(--fs));line-height:1.9">' +
-    '<b>说明：</b>当前为演示版识别器（本地模拟）。真实产品可接入 Tesseract.js（离线、体积约 4MB）或百度/腾讯 OCR 云接口；手写与打印体的区分建议用"文字行倾斜 + 笔画连通域"两个特征做分类，精度有限时交由用户确认标注。</div></div>';
+  return '<style>'
+    + '.scan-cols{display:flex;flex-wrap:wrap;gap:10px}'
+    + '.scan-col{flex:1 1 260px;min-width:240px}'
+    + '.scan-col h4{margin:0 0 8px;font-size:calc(12.5px * var(--fs));letter-spacing:1.5px;color:var(--sub);font-weight:var(--fw-md)}'
+    + '.scan-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px;align-items:start;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:7px}'
+    + '.scan-row.hand{background:var(--accent-soft);border-color:transparent}'
+    + '.scan-no{flex:0 0 auto;font-size:calc(10.5px * var(--fs));font-weight:var(--fw-bold);color:var(--accent);background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 5px;margin-top:2px}'
+    + '.scan-txt{min-width:0;font-size:calc(12.5px * var(--fs));line-height:1.6;word-break:break-word}'
+    + '.scan-chips{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}'
+    + '.scan-chip{font-size:calc(10.5px * var(--fs));padding:2px 7px;border-radius:99px;background:var(--accent-soft);color:var(--accent);cursor:pointer;border:1px solid transparent}'
+    + '.scan-chip.loose{background:#fbe9d6;color:#b5651d}'
+    + '.scan-sel{flex:0 0 auto;font-size:calc(11px * var(--fs));border:1px solid var(--line);border-radius:8px;padding:3px 5px;background:#fff;color:var(--ink);max-width:104px}'
+    + '.scan-bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}'
+    + '</style>'
+    + '<h2>纸质摘录 · 页面识别</h2>'
+    + '<div class="card"><div class="muted" style="margin-bottom:10px;font-size:calc(12px * var(--fs));line-height:1.7">'
+    + '拍整页（四周留白别裁），印刷正文和你写在页边的话会一起识别出来，然后由你决定哪条手写配哪句印刷。</div>'
+    + '<div class="drop" onclick="document.getElementById(\'fileImg\').click()">📷 上传书页照片<br><span style="font-size:calc(11px * var(--fs))">jpg / png · 本地压缩后再识别</span></div>'
+    + '<input type="file" id="fileImg" accept="image/*" style="display:none" onchange="handleImage(event)">'
+    + '<div id="previewBox" style="margin-top:10px"></div>'
+    + '<div class="scan-bar"><button class="btn" style="flex:1" onclick="runOCR()">识别这一页</button>'
+    + '<button class="btn ghost" style="flex:1" onclick="scanReset()">清空</button></div>'
+    + '<div id="scanTip" class="muted" style="font-size:calc(11px * var(--fs))"></div></div>'
+    + '<div id="scanWork"></div>';
 }
+
 
 let lastImageData = null;
 
@@ -3161,37 +3175,210 @@ function handleImage(e){
   reader.readAsDataURL(f);
 }
 
-/* OCR_ADAPTER：替换这里即可接入真 OCR */
+/* ---------- 页面识别：印刷 / 手写 双列配对 ---------- */
+let scanState = { lines: [], pair: {}, mode: 'page', busy: false, img: '' };
+
+/* OCR_ADAPTER：真接云函数时把 demo 改成 false，并初始化 window.cloudbaseApp */
 const OCR_ADAPTER = {
-  async recognize(){
-    // 演示版：返回示例文本。真机可调用 Tesseract.js 或云 API。
-    return {
-      text: '真正的阅读，不是把字扫过去，而是让作者的观点在你的经验里扎根。扎根需要时间，也需要一点点刻意的慢。',
-      confidence: 0.82,
-      note: '演示模式'
-    };
+  demo: true,
+  async recognize(dataUrl){
+    if(OCR_ADAPTER.demo || !window.cloudbaseApp){
+      await new Promise(r => setTimeout(r, 450));
+      return { lines: [
+        { kind:'p', text:'真正的阅读，不是把字扫过去，而是让作者的观点在你的经验里扎根。', y:120, conf:0.97 },
+        { kind:'h', text:'这句和我上次读的那本重复了', y:168, conf:0.86 },
+        { kind:'p', text:'扎根需要时间，也需要一点点刻意的慢。', y:300, conf:0.96 },
+        { kind:'h', text:'慢才是重点', y:352, conf:0.83 },
+        { kind:'h', text:'下次把这本书带给老李看', y:640, conf:0.80 }
+      ], note: '演示数据' };
+    }
+    try{
+      const base64 = String(dataUrl || '').split(',')[1];
+      const r = await window.cloudbaseApp.callFunction({ name: 'ocr', data: { imageBase64: base64 } });
+      const d = (r && r.result) || {};
+      return {
+        lines: (d.lines || []).map(x => ({ kind: x.kind === 'hand' ? 'h' : 'p', text: x.text, y: +x.y || 0, conf: +x.conf || 0 })),
+        note: d.note || ''
+      };
+    }catch(e){
+      return { lines: [], note: '识别服务没连上：' + (e && e.message ? e.message : e) };
+    }
   }
 };
 
-async function runOCR(){
-  if(!lastImageData && !$('#cv')){
-    flash('先上传一张图片喵');
-    return;
-  }
-  const ta = $('#ocrText');
-  ta.value = '识别中…';
-  const r = await OCR_ADAPTER.recognize();
-  ta.value = r.text;
-  flash('识别完成（' + (r.note || '') + '）');
+function handleImage(e){
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    scanState.img = ev.target.result;
+    const img = new Image();
+    img.onload = () => {
+      const box = $('#previewBox');
+      if(!box) return;
+      box.innerHTML = '<canvas class="preview" id="cv"></canvas>';
+      const cv = $('#cv');
+      const maxW = 820;
+      const scale = Math.min(1, maxW / img.width);
+      cv.width = Math.round(img.width * scale);
+      cv.height = Math.round(img.height * scale);
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      try{
+        const d = ctx.getImageData(0, 0, cv.width, cv.height);
+        const p = d.data;
+        for(let i = 0; i < p.length; i += 4){
+          const g = 0.299 * p[i] + 0.587 * p[i+1] + 0.114 * p[i+2];
+          p[i] = p[i+1] = p[i+2] = g > 150 ? 255 : (g < 90 ? 30 : g);
+        }
+        ctx.putImageData(d, 0, 0);
+      }catch(err){ /* file:// 下个别浏览器限制 getImageData，忽略 */ }
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(f);
 }
 
-function saveOCR(){
-  const t = ($('#ocrText').value || '').trim();
-  if(!t){ flash('还没有识别结果哦'); return; }
-  const b = activeBook(); if(!b){ flash('先去书架选一本书'); return; }
-  b.quotes.push({ id: uid(), text: t, type: 'quote', chapter: b.progress.chapter || 0, at: Date.now(), thought: '', tags: [], updatedAt: Date.now(), fromScan: true });
+async function runOCR(){
+  if(!scanState.img){
+    flash('先上传一张书页照片');
+    return;
+  }
+  const tip = $('#scanTip');
+  if(tip) tip.textContent = '识别中…';
+  const r = await OCR_ADAPTER.recognize(scanState.img);
+  scanIngest(r);
+  if(tip) tip.textContent = r.note ? '识别完成（' + r.note + '）' : '识别完成';
+}
+
+function scanIngest(r){
+  const raw = (r.lines || []).slice().sort((a, b) => (+a.y || 0) - (+b.y || 0));
+  let pc = 0, hc = 0;
+  scanState.lines = raw.map(x => {
+    const hand = x.kind === 'h';
+    const id = hand ? 'h' + (++hc) : 'p' + (++pc);
+    return { id, kind: hand ? 'h' : 'p', text: String(x.text || '').trim(), y: +x.y || 0, conf: +x.conf || 0 };
+  }).filter(x => x.text);
+  scanState.pair = {};
+  scanAutoPair();
+  renderScan();
+}
+
+/* 建议配对：把手写挂到它上方最近的一条印刷行 */
+function scanAutoPair(){
+  const ps = scanState.lines.filter(l => l.kind === 'p');
+  scanState.lines.filter(l => l.kind === 'h').forEach(h => {
+    let best = null;
+    ps.forEach(p => { if(p.y <= h.y + 6 && (!best || p.y >= best.y)) best = p; });
+    // 只有挨得近的才默认配对（12% 页高以内），离得远的手写留给用户决定
+    if(best && (h.y - best.y) <= 150) scanState.pair[h.id] = best.id;
+  });
+}
+
+function scanPair(hid, pid){
+  if(pid) scanState.pair[hid] = pid;
+  else delete scanState.pair[hid];
+  renderScan();
+}
+function scanUnpair(hid){
+  delete scanState.pair[hid];
+  renderScan();
+}
+function scanSetMode(v){
+  scanState.mode = v;
+  renderScan();
+}
+function scanReset(){
+  scanState.lines = [];
+  scanState.pair = {};
+  if($('#previewBox')) $('#previewBox').innerHTML = '';
+  if($('#scanTip')) $('#scanTip').textContent = '';
+  renderScan();
+}
+
+function renderScan(){
+  const box = $('#scanWork');
+  if(!box) return;
+  box.innerHTML = scanState.lines.length ? scanWorkHTML() : '';
+}
+
+function scanWorkHTML(){
+  const ps = scanState.lines.filter(l => l.kind === 'p');
+  const hs = scanState.lines.filter(l => l.kind === 'h');
+  const pNo = {}; ps.forEach((p, i) => pNo[p.id] = i + 1);
+  const hNo = {}; hs.forEach((h, i) => hNo[h.id] = i + 1);
+
+  const printCol = ps.map(p => {
+    const chips = hs.filter(h => scanState.pair[h.id] === p.id)
+      .map(h => '<span class="scan-chip" onclick="scanUnpair(\'' + h.id + '\')">手写 ' + hNo[h.id] + ' ✕</span>').join('');
+    return '<div class="scan-row">'
+      + '<span class="scan-no">P' + pNo[p.id] + '</span>'
+      + '<div class="scan-txt">' + esc(p.text) + '</div>'
+      + (chips ? '<div class="scan-chips">' + chips + '</div>' : '')
+      + '</div>';
+  }).join('');
+
+  const handCol = hs.map(h => {
+    const cur = scanState.pair[h.id] || '';
+    const opts = '<option value="">未配对</option>'
+      + ps.map(p => '<option value="' + p.id + '"' + (cur === p.id ? ' selected' : '') + '>→ P' + pNo[p.id] + '</option>').join('');
+    return '<div class="scan-row hand">'
+      + '<span class="scan-no">手写 ' + hNo[h.id] + '</span>'
+      + '<div class="scan-txt">' + esc(h.text) + '</div>'
+      + '<select class="scan-sel" onchange="scanPair(\'' + h.id + '\', this.value)">' + opts + '</select>'
+      + '</div>';
+  }).join('');
+
+  const loose = hs.filter(h => !scanState.pair[h.id]).length;
+
+  return '<div class="card"><div class="between" style="margin-bottom:8px">'
+    + '<strong style="font-size:calc(13px * var(--fs))">配对</strong>'
+    + '<span class="muted" style="font-size:calc(11px * var(--fs))">印刷 ' + ps.length + ' 行 · 手写 ' + hs.length + ' 行 · 未配对 ' + loose + '</span></div>'
+    + '<div class="muted" style="font-size:calc(11.5px * var(--fs));line-height:1.8">左边是书上的印刷文字，右边是你写的手写批注。给每条手写选一个「→ P几」，就表示「这句话是我的批注」。不选也行长按下面的规则处理。</div></div>'
+    + '<div class="scan-cols">'
+    + '<div class="scan-col"><h4>印刷 · ' + ps.length + '</h4>' + (printCol || '<div class="muted">没有识别到印刷文字</div>') + '</div>'
+    + '<div class="scan-col"><h4>手写 · ' + hs.length + '</h4>' + (handCol || '<div class="muted">没有识别到手写</div>') + '</div>'
+    + '</div>'
+    + '<div class="card"><div class="between" style="margin-bottom:8px"><strong style="font-size:calc(13px * var(--fs))">未配对的手写</strong>'
+    + '<span class="muted" style="font-size:calc(11px * var(--fs))">' + loose + ' 条</span></div>'
+    + '<select class="input" onchange="scanSetMode(this.value)" style="margin-bottom:10px">'
+    + '<option value="page"' + (scanState.mode === 'page' ? ' selected' : '') + '>笼统挂到本页批注（并到第一条印刷下面）</option>'
+    + '<option value="each"' + (scanState.mode === 'each' ? ' selected' : '') + '>各自成条（来源：纸上批注）</option>'
+    + '</select>'
+    + '<button class="btn" style="width:100%" onclick="scanImport()">收录到笔记收件箱</button></div>';
+}
+
+function scanImport(){
+  const ps = scanState.lines.filter(l => l.kind === 'p');
+  const hs = scanState.lines.filter(l => l.kind === 'h');
+  if(!ps.length && !hs.length){ flash('还没有识别结果'); return; }
+  const now = Date.now();
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const date = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  if(!Array.isArray(state.inbox)) state.inbox = [];
+  const push = (o) => {
+    const n = normalizeInboxNote(Object.assign({ type: 'quote', src: 'scan', book: '', date, loc: '本页', tags: [] }, o));
+    if(n){ state.inbox.push(n); return true; }
+    return false;
+  };
+  let added = 0;
+  const un = hs.filter(h => !scanState.pair[h.id]);
+  const looseText = un.map(h => h.text).join('；');
+  ps.forEach((p, k) => {
+    const ths = hs.filter(h => scanState.pair[h.id] === p.id).map(h => h.text);
+    if(k === 0 && scanState.mode === 'page' && looseText) ths.push('（本页批注）' + looseText);
+    if(push({ text: p.text, thought: ths.join('；') })) added++;
+  });
+  if(scanState.mode !== 'page'){
+    un.forEach(h => { if(push({ text: h.text, loc: '本页批注' })) added++; });
+  }
   saveState();
-  flash('已存入摘录 ✨');
+  closeSheet();
+  state.view = 'notes';
+  notesUI.bookId = '__inbox';
+  render(true);
+  flash('收录 ' + added + ' 条');
 }
 
 /* ---------- 同步 ---------- */
@@ -4216,7 +4403,7 @@ function noteCardMarkup(n){
 }
 
 function srcLabel(src){
-  const m = { kindle: 'Kindle', wechat: '微信读书', file: '文件导入', manual: '手动', paste: '粘贴', paper: '文献', pdf: 'PDF 批注' };
+  const m = { kindle: 'Kindle', wechat: '微信读书', file: '文件导入', manual: '手动', paste: '粘贴', paper: '文献', pdf: 'PDF 批注', scan: '纸上批注' };
   return m[String(src || '').toLowerCase()] || '';
 }
 
@@ -4657,7 +4844,7 @@ function viewNotes(){
     '<button class="btn small ' + (notesUI.batch ? '' : 'ghost') + '" onclick="toggleNotesBatch()">' + (notesUI.batch ? '完成批量' : '批量管理') + '</button>') +
     '<div class="notes-toolbar"><div class="search-box"><span>⌕</span><input id="noteSearch" type="text" placeholder="搜索摘录、想法、书名、标签…" value="' + esc(notesUI.q) + '" oninput="setNoteQuery(this.value)"></div>' +
     '<select id="noteSrcFilter" style="width:auto;max-width:130px;font-size:calc(11px * var(--fs));padding:8px 9px" onchange="setNoteSrc(this.value)">' +
-    ['all|全部来源', 'paper|文献', 'pdf|PDF 批注', 'kindle|Kindle', 'wechat|微信读书', 'file|文件导入', 'manual|手动'].map(x => { const p = x.split('|'); return '<option value="' + p[0] + '" ' + (notesUI.src === p[0] ? 'selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select>' +
+    ['all|全部来源', 'paper|文献', 'pdf|PDF 批注', 'scan|纸上批注', 'kindle|Kindle', 'wechat|微信读书', 'file|文件导入', 'manual|手动'].map(x => { const p = x.split('|'); return '<option value="' + p[0] + '" ' + (notesUI.src === p[0] ? 'selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select>' +
     '<select id="noteSort" style="width:auto;max-width:120px;font-size:calc(11px * var(--fs));padding:8px 9px" onchange="setNoteSort(this.value)">' +
     ['new|最新优先', 'old|最早优先', 'book|按书名'].map(x => { const p = x.split('|'); return '<option value="' + p[0] + '" ' + (notesUI.sort === p[0] ? 'selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select>' +
     '<select id="noteBookFilter" style="width:auto;max-width:170px;font-size:calc(11px * var(--fs));padding:8px 9px" onchange="setNoteBook(this.value)"><option value="all">全部书籍</option>' +
