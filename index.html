@@ -3802,6 +3802,8 @@ async function cloudSync(){
     saveState();
     for(const b of state.books){ await cloudPushBook(b); }
     await cloudPushExtra();
+    let cloudCount = 0;
+    try{ cloudCount = (await cloudPull()).length; }catch(e){ cloudCount = -1; }
     cloudState.lastSync = Date.now();
     cloudState.status = '已同步 · 云端 ' + cloudCount + ' 条 · ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
     flash('同步完成，云端 ' + cloudCount + ' 条记录');
