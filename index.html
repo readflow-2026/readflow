@@ -1487,6 +1487,7 @@ async function aiExtractChapter(bookId, chIndex){
   if(!r || !r.ok) throw new Error((r && r.error) || '识别失败');
   if(!b.ai) b.ai = { status: 'running', progress: { done: 0, total: b.chapters.length }, quotes: {} };
   b.ai.quotes[chIndex] = r.quotes;
+  b.updatedAt = Date.now();
   return true;
 }
 
@@ -1525,6 +1526,7 @@ async function startAiIndex(bookId){
   }
   const got = Object.keys(b.ai.quotes || {}).length;
   b.ai.status = got ? 'done' : 'failed';
+  b.updatedAt = Date.now();
   saveState();
   render(true);
   if(!got){
@@ -3781,7 +3783,10 @@ function mergeCloudBooks(local, remote){
       const prev = qmap.get(q.id);
       if(!prev || (q.at || 0) > (prev.at || 0)) qmap.set(q.id, q);
     }
-    map.set(rb.id, Object.assign({}, newer, { quotes: Array.from(qmap.values()) }));
+    const aiNewer = newer.ai && newer.ai.quotes && Object.keys(newer.ai.quotes).length;
+    const aiOlder = older.ai && older.ai.quotes && Object.keys(older.ai.quotes).length;
+    const aiPick = aiNewer ? newer.ai : (aiOlder ? older.ai : (newer.ai || older.ai));
+    map.set(rb.id, Object.assign({}, newer, { quotes: Array.from(qmap.values()), ai: aiPick }));
   }
   return Array.from(map.values());
 }
