@@ -1,0 +1,89 @@
+name: 分支预览发布
+
+# 每次有分支更新，就把 main 的内容发布到站点根目录，
+# 并把每条分支的 index.html 发布到 /p/<分支名>/，手机点开就能看。
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-preview
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 拉取所有分支
+        run: git fetch --prune --force origin '+refs/heads/*:refs/remotes/origin/*'
+
+      - name: 组装站点
+        run: |
+          set -eu
+          rm -rf _site
+          mkdir -p _site
+          # 根目录 = main 的内容
+          git archive origin/main | tar -x -C _site
+          # 每条分支一个子目录；出错不影响整体
+          mkdir -p _site/p
+          git ls-remote --heads origin \
+            | awk '{print $2}' \
+            | sed 's#^refs/heads/##' \
+            | while IFS= read -r name; do
+                if [ -z "$name" ]; then continue; fi
+                if [ "$name" = "main" ]; then continue; fi
+                safe=$(printf '%s' "$name" | tr '/' '-')
+                if git show "origin/$name:index.html" > "/tmp/$safe.html" 2>/dev/null; then
+                  mkdir -p "_site/p/$safe"
+                  cp "/tmp/$safe.html" "_site/p/$safe/index.html"
+                else
+                  echo "跳过 $name（这条分支没有 index.html）"
+                fi
+              done || true
+
+      - name: 生成预览索引
+        run: |
+          set -eu
+          {
+            echo '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            echo '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            echo '<title>ReadFlow 分支预览</title>'
+            echo '<style>body{font:16px/1.7 system-ui,-apple-system,"Microsoft YaHei",sans-serif;margin:36px auto;max-width:720px;padding:0 20px;color:#243}'
+            echo 'h1{font-size:22px;margin-bottom:6px}p{color:#5a6b63}li{margin:8px 0}a{color:#1a6b46;text-decoration:none}'
+            echo 'a:hover{text-decoration:underline}code{background:#f2f4f2;padding:1px 5px;border-radius:4px}small{color:#8a9992}</style></head><body>'
+            echo '<h1>ReadFlow · 分支预览</h1>'
+            echo '<p>点开任意一条分支，看到的就是那条分支上的 <code>index.html</code>。</p>'
+            echo '<p><a href="../">→ 主站（main）</a></p><ul>'
+            for d in _site/p/*/; do
+              if [ -d "$d" ] && [ -f "$d/index.html" ]; then
+                b=$(basename "$d")
+                size=$(du -h "$d/index.html" | cut -f1)
+                echo "<li><a href=\"p/$b/\">$b</a> <small>$size</small></li>"
+              fi
+            done
+            echo '</ul><p><small>每次推送分支后自动更新。</small></p></body></html>'
+          } > _site/p/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

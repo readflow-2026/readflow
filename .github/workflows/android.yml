@@ -1,0 +1,95 @@
+name: 安卓 APK 构建
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 环境自检
+        run: |
+          echo "::notice::java=$(java -version 2>&1 | head -1)"
+          echo "::notice::ANDROID_HOME=${ANDROID_HOME:-unset} ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
+          ls -d /usr/local/lib/android/sdk 2>/dev/null || echo "::warning::预装 SDK 不在 /usr/local/lib/android/sdk"
+
+      - name: 安装 Gradle 8.7
+        run: |
+          cd /tmp
+          curl -sSLo gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q gradle.zip -d /opt
+          echo "/opt/gradle-8.7/bin" >> "$GITHUB_PATH"
+          /opt/gradle-8.7/bin/gradle -v | head -6
+
+      - name: 补齐 SDK 组件
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "::notice::sdk=$SDK"
+          if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then SM="$SDK/cmdline-tools/latest/bin/sdkmanager"; else SM="$(command -v sdkmanager)"; fi
+          echo "::notice::sdkmanager=$SM"
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          "$SM" "platform-tools" "platforms;android-34" "build-tools;34.0.0" || echo "::warning::部分 SDK 组件没装上，继续尝试构建"
+          echo "sdk.dir=$SDK" > android/local.properties
+
+      - name: 把网页装进壳里
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp index.html android/app/src/main/assets/index.html
+          ls -lh android/app/src/main/assets/
+
+      - name: 构建 Debug APK
+        working-directory: android
+        run: |
+          export PATH="/opt/gradle-8.7/bin:$PATH"
+          set +e
+          gradle assembleDebug --no-daemon --stacktrace > build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            echo "::error::gradle 退出码 $code"
+            grep -nE "error:|FAILURE:|What went wrong|Could not|not found|Unsupported|Caused by" build.log | head -40 | while IFS= read -r l; do echo "::error::GS::$l"; done
+          fi
+          tail -40 build.log
+          exit $code
+
+      - name: 统一文件名
+        if: success()
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/ReadFlow-debug.apk
+
+      - name: 上传 APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReadFlow-debug-apk
+          path: android/app/build/outputs/apk/debug/ReadFlow-debug.apk
+          if-no-files-found: error
+
+      - name: 发布到 apk-latest（固定下载地址）
+        if: success() && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: ReadFlow 安卓版（自动构建）
+          body: |
+            由 GitHub Actions 在每次 main 更新后自动构建。
+            下载地址：https://github.com/readflow-2026/readflow/releases/latest/download/ReadFlow-debug.apk
+          files: android/app/build/outputs/apk/debug/ReadFlow-debug.apk
+          prerelease: false
+          make_latest: true
