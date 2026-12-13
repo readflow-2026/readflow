@@ -1466,6 +1466,14 @@ function aiReady(){
   return !!(cloudConfigured() && tcbApp && cloudState.loggedIn);
 }
 
+function aiReadyIssue(){
+  if(!cloudConfigured()) return '云开发 SDK 未加载，检查网络后刷新';
+  if(!cloudState.loggedIn) return '需要先登录云同步';
+  if(!tcbApp){ try{ cloudInit(); }catch(e){} }
+  if(!tcbApp) return '云 SDK 未初始化，请重新登录一次';
+  return '';
+}
+
 async function aiExtractChapter(bookId, chIndex){
   const b = state.books.find(x => x.id === bookId);
   if(!b) throw new Error('书不存在');
@@ -1483,7 +1491,12 @@ async function aiExtractChapter(bookId, chIndex){
 }
 
 async function startAiIndex(bookId){
-  if(!aiReady()){ flash('AI 识别需要先登录云同步'); return; }
+  const issue = aiReadyIssue();
+  if(issue){
+    flash(issue);
+    if(!cloudState.loggedIn) setTimeout(() => openSyncSheet(), 300);
+    return;
+  }
   const b = state.books.find(x => x.id === bookId);
   if(!b) return;
   if(b.ai && b.ai.status === 'running'){ flash('正在识别中，稍等'); return; }
@@ -1510,10 +1523,15 @@ async function startAiIndex(bookId){
     saveState();
     if(state.view === 'read') render(true);
   }
-  b.ai.status = (okCount || Object.keys(b.ai.quotes || {}).length) ? 'done' : 'failed';
+  const got = Object.keys(b.ai.quotes || {}).length;
+  b.ai.status = got ? 'done' : 'failed';
   saveState();
   render(true);
-  flash(failCount ? ('识别完成，' + failCount + ' 章失败') : 'AI 金句识别完成');
+  if(!got){
+    flash('识别失败：' + failCount + ' 章全部未返回，请检查云函数日志');
+  } else {
+    flash(failCount ? ('识别完成 ' + got + ' 章，' + failCount + ' 章失败') : ('AI 金句识别完成，共 ' + got + ' 章'));
+  }
 }
 
 function collectAiQuote(chIndex, idx){
