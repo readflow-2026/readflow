@@ -436,6 +436,25 @@
   .theme-swatch{border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--sub); padding:5px 7px; font-size:calc(10px * var(--fs)); display:flex; align-items:center; gap:4px; cursor:pointer;}
   .theme-swatch i{width:10px; height:10px; border-radius:50%; background:var(--sw);}
   .theme-swatch.active{border-color:var(--accent); color:var(--accent); background:var(--accent-soft);}
+  /* 背景色圈 + 自定义图片背景 */
+  .bg-row{display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin-top:11px;}
+  .color-ring{width:26px; height:26px; border-radius:50%; border:2px solid transparent;
+    background:var(--c); box-shadow:inset 0 0 0 1px rgba(0,0,0,.08), 0 1px 4px rgba(0,0,0,.12);
+    cursor:pointer; padding:0; flex:0 0 auto; position:relative; transition:transform .15s;}
+  .color-ring:hover{transform:scale(1.12)}
+  .color-ring.active{border-color:var(--accent); box-shadow:0 0 0 2px var(--card), 0 0 0 4px var(--accent);}
+  .color-ring.pick{background:var(--card); border:1px dashed var(--sub); display:flex; align-items:center;
+    justify-content:center; color:var(--sub); font-size:15px; line-height:1; overflow:hidden;}
+  .color-ring.pick input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; padding:0; border:0;}
+  .bg-custom{border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:8px;
+    padding:6px 10px; font-size:calc(10.5px * var(--fs)); cursor:pointer; font-weight:var(--fw-md);}
+  .bg-custom:hover, .bg-custom.active{border-color:var(--accent); color:var(--accent); background:var(--accent-soft);}
+  .bg-preview{margin-top:10px; display:flex; align-items:center; gap:10px;}
+  .bg-preview img{width:64px; height:44px; object-fit:cover; border-radius:7px; border:1px solid var(--line);}
+  .bg-preview span{font-size:calc(10px * var(--fs)); color:var(--sub);}
+  /* 自定义背景图下，粘性头部透出背景；卡片仍保留自身底色以保证文字可读 */
+  html[data-bg="image"] .phone{background-size:cover; background-position:center; background-repeat:no-repeat;}
+  html[data-bg="image"] .reader-head, html[data-bg="image"] .writing-head{background:transparent;}
   .font-control{padding:12px; border:1px solid var(--line); border-radius:11px; background:var(--accent-soft); margin:8px 0 2px;}
   .font-line{display:flex; align-items:center; gap:8px;}
   .font-line .aa{font-family:var(--serif); font-size:calc(10px * var(--fs)); color:var(--sub); width:12px; text-align:center;}
@@ -471,6 +490,8 @@
   .manual-content p, .manual-content li{font-size:calc(11.5px * var(--fs)); line-height:1.85; color:var(--ink);}
   .manual-content ul{padding-left:18px;}
   .switch{border:0; background:transparent; padding:0; display:block;}
+  .switch[aria-checked="true"] i{background:var(--accent)}
+  .switch[aria-checked="true"] i:before{transform:translateX(19px)}
   html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after{
     animation:none !important; transition:none !important; scroll-behavior:auto !important;
   }
@@ -781,6 +802,9 @@ function normalizeFontWeight(v){
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, n)) : WEIGHT_DEFAULT;
 }
+/* 背景色圈：一排可直接点选的柔和底色，另有取色器自选任意颜色 */
+const BG_COLORS = ['#f6f1e7','#f4f7ff','#fbfaf5','#fdf6f7','#faf6ee','#f2f8fb',
+                   '#eef3e9','#eae6f2','#f7efe4','#e8ece8','#dfe7e3','#1b1d21'];
 const COVER_LABELS = ['深海', '纸间', '星图', '潮汐', '远山', '折页'];
 const STATUS_LABELS = { reading: '在读', wish: '想读', done: '已读' };
 
@@ -858,6 +882,10 @@ function defaultSettings(){
     fontPx: FONT_DEFAULT,
     fontWeight: 400,
     reduceMotion: false,
+    introEnabled: true,
+    bgMode: 'default',
+    bgColor: '',
+    bgImage: '',
     loginCount: 0,
     tourDismissed: false,
     introSeen: false,
@@ -1045,7 +1073,13 @@ function normalizeState(raw){
       theme: ['green', 'blue', 'paper', 'ink', 'rose', 'sand', 'ocean', 'night', 'custom'].includes(settings.theme) ? settings.theme : 'green',
       customAccent: String(settings.customAccent || ''),
       fontPx: normalizeFontPx(settings.fontPx),
+      fontWeight: normalizeFontWeight(settings.fontWeight),
       reduceMotion: Boolean(settings.reduceMotion),
+      introEnabled: settings.introEnabled !== false,
+      introSeen: Boolean(settings.introSeen),
+      bgMode: ['default', 'color', 'image'].includes(settings.bgMode) ? settings.bgMode : 'default',
+      bgColor: /^#[0-9a-fA-F]{6}$/.test(String(settings.bgColor || '')) ? String(settings.bgColor) : '',
+      bgImage: /^data:image\/(jpeg|png|webp);base64,/.test(String(settings.bgImage || '')) ? String(settings.bgImage) : '',
       loginCount: Number(settings.loginCount) || 0,
       tourDismissed: Boolean(settings.tourDismissed),
       statsModules: normalizeStatsModules(settings.statsModules),
@@ -1098,6 +1132,28 @@ function applySettings(){
   document.documentElement.style.setProperty('--fw-md', String(clampW(fw + 200)));
   document.documentElement.style.setProperty('--fw-bold', String(clampW(fw + 300)));
   document.documentElement.style.setProperty('--fw-heavy', String(clampW(fw + 400)));
+  applyBackground();
+}
+
+/* 应用背景：色圈覆盖 --bg；自定义图片作为手机壳背景（叠一层轻薄遮罩保证文字可读） */
+function applyBackground(){
+  const root = document.documentElement;
+  const phone = document.getElementById('phone');
+  const s = state.settings;
+  const theme = s.theme || 'green';
+  root.style.setProperty('--bg', '');
+  root.removeAttribute('data-bg');
+  if(phone) phone.style.backgroundImage = '';
+  if(s.bgMode === 'color' && s.bgColor){
+    root.style.setProperty('--bg', s.bgColor);
+    root.dataset.bg = 'color';
+  } else if(s.bgMode === 'image' && s.bgImage){
+    root.dataset.bg = 'image';
+    if(phone){
+      const veil = theme === 'night' ? 'rgba(20,22,26,.45)' : 'rgba(255,255,255,.32)';
+      phone.style.backgroundImage = 'linear-gradient(' + veil + ',' + veil + '), url("' + s.bgImage + '")';
+    }
+  }
 }
 
 function saveState(){
@@ -1486,6 +1542,9 @@ function stopReadingSession(){
 function render(keepScroll = false){
   const app = $('#app');
   const prevScroll = keepScroll ? app.scrollTop : 0;
+  // 设置项操作时保留「我的 / 设置」折叠块的展开状态，避免整页重建后闪退回未展开的页面
+  const settingsView = state.view === 'profile' || state.view === 'settings';
+  const prevFoldOpen = settingsView ? !!app.querySelector('details.fold[open]') : false;
   const b = activeBook();
   applySettings();
   switch(state.view){
@@ -1501,6 +1560,10 @@ function render(keepScroll = false){
     case 'scan': app.innerHTML = '<div class="page reader-width">' + viewScan() + '</div>'; break;
     case 'sync': app.innerHTML = '<div class="page reader-width">' + viewSync() + '</div>'; break;
     default: app.innerHTML = viewShelf();
+  }
+  if(settingsView && prevFoldOpen){
+    const det = app.querySelector('details.fold');
+    if(det) det.open = true;
   }
   app.scrollTop = prevScroll;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === state.view));
@@ -5312,13 +5375,23 @@ function settingsSections(){
     '<label class="theme-swatch" style="cursor:pointer" title="强调色：叠加在当前主题上，夜间主题也能用"><input type="color" value="' + (s.customAccent || '#2f6d4f') + '" onchange="setCustomAccent(this.value)" style="width:18px;height:18px;border:0;background:none;padding:0;cursor:pointer">强调色</label>' +
     (s.customAccent ? '<button class="theme-swatch" style="cursor:pointer" onclick="setCustomAccent(\'\')">默认</button>' : '') +
     '</div></div>' +
+    '<div class="setting-block" style="display:block"><div class="copy"><strong>背景</strong><span>点色圈换底色，或用「自定义」导入自己的图片当背景</span></div>' +
+    '<div class="bg-row">' +
+    BG_COLORS.map(c => '<button class="color-ring ' + (s.bgMode === 'color' && s.bgColor.toLowerCase() === c ? 'active' : '') + '" style="--c:' + c + '" title="' + c + '" aria-label="背景色 ' + c + '" onclick="setBgColor(\'' + c + '\')"></button>').join('') +
+    '<label class="color-ring pick" title="自选任意颜色"><input type="color" value="' + (s.bgColor || '#f6f1e7') + '" onchange="setBgColor(this.value)" aria-label="自选背景颜色">+</label>' +
+    '<button class="bg-custom ' + (s.bgMode === 'image' ? 'active' : '') + '" onclick="document.getElementById(\'fileBgImage\').click()">🖼️ 自定义图片</button>' +
+    ((s.bgMode && s.bgMode !== 'default') ? '<button class="bg-custom" onclick="resetBg()">恢复默认</button>' : '') +
+    '</div>' +
+    (s.bgMode === 'image' && s.bgImage ? '<div class="bg-preview"><img src="' + esc(s.bgImage) + '" alt="当前背景"><span>当前背景图 · 已保存在本机</span></div>' : '') +
+    '<input type="file" id="fileBgImage" accept="image/*" style="display:none" onchange="pickBgImage(event)">' +
+    '</div>' +
     '<div class="setting-block" style="display:block"><div class="copy"><strong>字号 <span class="pill" style="font-size:calc(9px * var(--fs));padding:2px 6px">全部文字</span></strong><span>拖动滑杆微调，或点击小 / 中 / 大，所有界面文字同步调整。</span></div>' +
     '<div class="font-control"><div class="font-line"><span class="aa">A</span><input class="font-range" id="fontRange" type="range" min="' + FONT_MIN + '" max="' + FONT_MAX + '" step="' + FONT_STEP + '" value="' + s.fontPx + '" oninput="setFontPx(this.value)" aria-label="调整全部文字字号"><span class="aa big">A</span></div>' +
     '<div class="font-bottom"><div class="font-presets">' + FONT_PRESETS.map(p => '<button class="' + (Math.abs(s.fontPx - p.px) < 0.01 ? 'active' : '') + '" data-font-px="' + p.px + '" onclick="setFontPx(' + p.px + ')">' + p.label + '</button>').join('') + '</div><span class="font-readout"><b id="fontReadout">' + s.fontPx.toFixed(1).replace(/\.0$/, '') + '</b> px</span></div></div></div>' +
     '<div class="setting-block" style="display:block"><div class="copy"><strong>字体粗细 <span class="pill" style="font-size:calc(9px * var(--fs));padding:2px 6px">全部文字</span></strong><span>拖动滑杆微调（1～1000），或点下方常用档位，所有页面文字同步变化。</span></div>' +
     '<div class="font-control"><div class="font-line"><span class="aa" style="font-weight:300">细</span><input class="font-range" id="weightRange" type="range" min="' + WEIGHT_MIN + '" max="' + WEIGHT_MAX + '" step="' + WEIGHT_STEP + '" value="' + normalizeFontWeight(s.fontWeight) + '" oninput="setFontWeight(this.value)" aria-label="调整字体粗细"><span class="aa big" style="font-weight:900">粗</span></div>' +
     '<div class="font-bottom"><div class="font-presets">' + WEIGHT_PRESETS.map(p => '<button class="' + (normalizeFontWeight(s.fontWeight) === p.w ? 'active' : '') + '" data-weight="' + p.w + '" title="' + p.label + '" onclick="setFontWeight(' + p.w + ')">' + p.w + '</button>').join('') + '</div><span class="font-readout"><b id="weightReadout">' + normalizeFontWeight(s.fontWeight) + '</b> <span id="weightName">' + weightLabel(normalizeFontWeight(s.fontWeight)) + '</span></span></div></div></div>' +
-    '<div class="setting-block"><div class="copy"><strong>减少动效</strong><span>关闭页面与卡片的过渡动画</span></div><button class="switch" onclick="toggleMotion()" role="switch" aria-checked="' + s.reduceMotion + '"><i style="' + (s.reduceMotion ? 'background:var(--accent)' : '') + '"></i></button></div></section>' +
+    '<div class="setting-block"><div class="copy"><strong>减少动效</strong><span>关闭页面与卡片的过渡动画</span></div><button class="switch" onclick="toggleMotion()" role="switch" aria-checked="' + s.reduceMotion + '"><i></i></button></div></section>' +
     '<section class="card"><h3>阅读偏好</h3>' +
     '<div class="sw"><span>显示每日一句</span><label class="switch"><input type="checkbox" ' + (s.dailyQuote ? 'checked' : '') + ' onchange="savePreference(\'dailyQuote\', this.checked)"><i></i></label></div>' +
     '<div class="sw"><span>阅读时推送金句</span><label class="switch"><input type="checkbox" ' + (s.pushQuote ? 'checked' : '') + ' onchange="savePreference(\'pushQuote\', this.checked)"><i></i></label></div>' +
@@ -5337,12 +5410,9 @@ function settingsSections(){
     syncStrip() +
     '<section class="card"><h3>应用</h3><div class="setting-block"><div class="copy"><strong>安卓版下载</strong><span>APK 安装包，每次更新自动重新打包</span></div>' +
     '<a class="btn small ghost" style="text-decoration:none;display:inline-flex;align-items:center" href="https://github.com/readflow-2026/readflow/releases/latest/download/ReadFlow-debug.apk" target="_blank" rel="noopener">下载 APK</a></div>' +
-    '<div class="setting-block"><div class="copy"><strong>开场动画</strong><span>第一次打开时的介绍片段</span></div>' +
-    '<button class="btn small ghost" onclick="replayIntro()">重新播放</button></div></section>' +
+    '<div class="setting-block"><div class="copy"><strong>开场动画</strong><span>打开应用时的介绍片段，关掉后不再播放</span></div>' +
+    '<button class="switch" id="introSwitch" onclick="toggleIntro()" role="switch" aria-checked="' + (s.introEnabled !== false) + '"><i></i></button></div></section>' +
     '<section class="card"><h3>工具与空间</h3><div class="tools-grid">' +
-    '<button class="tool-btn" onclick="addSampleBooks()"><b>加载样书</b><span>加入几本示例书</span></button>' +
-    '<button class="tool-btn" onclick="openDailyPicker()"><b>每日一句</b><span>换一句、管理句子库</span></button>' +
-    '<button class="tool-btn" onclick="openSentenceLibrary()"><b>句子库</b><span>' + state.customSentences.length + ' 句自定义句子</span></button>' +
     '<button class="tool-btn" onclick="openScanSheet()"><b>纸条扫描</b><span>拍照或上传，识别后存入摘录</span></button>' +
     '<button class="tool-btn" onclick="openSyncSheet()"><b>多端同步</b><span>' + (cloudState.loggedIn ? esc(cloudState.status) : '未连接，点击开启') + '</span></button>' +
     '</div></section>' +
@@ -5447,6 +5517,60 @@ function setCustomAccent(color){
   flash('已应用强调色');
 }
 
+/* ---------- 背景：色圈选色 / 自定义图片 ---------- */
+function setBgColor(color){
+  const c = /^#[0-9a-fA-F]{6}$/.test(String(color || '')) ? String(color).toLowerCase() : '';
+  state.settings.bgMode = c ? 'color' : 'default';
+  state.settings.bgColor = c;
+  state.settings.bgImage = '';
+  applySettings();
+  saveState();
+  render(true);
+  flash(c ? '背景色已应用' : '背景已恢复默认');
+}
+function resetBg(){
+  state.settings.bgMode = 'default';
+  state.settings.bgColor = '';
+  state.settings.bgImage = '';
+  applySettings();
+  saveState();
+  render(true);
+  flash('背景已恢复默认');
+}
+function pickBgImage(event){
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if(!file) return;
+  if(!/^image\//.test(file.type)){ flash('请选择图片文件'); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      try{
+        // 压缩后再存 localStorage，避免 5MB 配额被图片撑满
+        const maxSide = 1400;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        state.settings.bgMode = 'image';
+        state.settings.bgImage = cv.toDataURL('image/jpeg', 0.82);
+        state.settings.bgColor = '';
+        applySettings();
+        saveState();
+        render(true);
+        flash('已导入背景图片');
+      }catch(e){ flash('图片处理失败，换一张试试'); }
+    };
+    img.onerror = () => flash('图片读取失败');
+    img.src = String(reader.result || '');
+  };
+  reader.onerror = () => flash('图片读取失败');
+  reader.readAsDataURL(file);
+}
+
 function weightLabel(w){
   const hits = WEIGHT_PRESETS.filter(p => Number(w) === p.w);
   return hits.length ? hits[0].label : '自定义';
@@ -5483,6 +5607,17 @@ function toggleMotion(){
   saveState();
   applySettings();
   render(true);
+}
+
+/* 开场动画开关：局部更新开关状态，立即预览，不重建设置面板 */
+function toggleIntro(){
+  const on = state.settings.introEnabled === false;
+  state.settings.introEnabled = on;
+  saveState();
+  const sw = $('#introSwitch');
+  if(sw) sw.setAttribute('aria-checked', String(on));
+  if(on) showIntro(); else closeIntro();
+  flash(on ? '开场动画已开启' : '开场动画已关闭');
 }
 
 function triggerBackupImport(){ $('#fileBackup')?.click(); }
@@ -5571,10 +5706,7 @@ function closeIntro(){
   if(el){ el.classList.add('gone'); setTimeout(() => el.remove(), 520); }
   if(state && state.settings && !state.settings.introSeen){ state.settings.introSeen = true; saveState(); }
 }
-function replayIntro(){
-  state.settings.introSeen = false;
-  showIntro();
-}
+/* 开场动画改由「应用 → 开场动画」开关控制（toggleIntro），不再提供单独的重播按钮 */
 
 (function boot(){
   if(!state) state = loadState();
@@ -5589,7 +5721,7 @@ function replayIntro(){
   applySettings();
   saveState();
   render();
-  if(!state.settings.introSeen) showIntro();
+  if(state.settings.introEnabled !== false) showIntro();
   cloudRestoreSession().then(ok => { if(ok) render(); });
 })();
 /* ===== [任务3] 导图可点/可折/可导出 · 摘录导出 MD · 金句卡出图 =====
