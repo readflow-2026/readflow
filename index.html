@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -1573,7 +1573,7 @@ function viewHome(){
       dt = lastStop >= 16 ? seg.slice(0, lastStop + 1) : seg + '…';
     }
     html += '<div class="daily-card" onclick="openDailyPicker()"><div class="tag">DAILY · 每日一句</div>' +
-      '<div class="q">“' + esc(dt) + '”</div><div class="src">—— ' + esc(dq.from) + '</div><span class="hint">点击换一句</span></div>';
+      '<div class="q">“' + esc(dt) + '”</div><div class="src">—— ' + esc(dq.from) + '</div><span class="hint">点一下换 / 看原文</span></div>';
   }
   html += '<div class="card shelf-promo" style="padding:14px 16px;margin:0 0 12px;cursor:pointer" onclick="setView(\'write\')">' +
     '<div class="between"><div class="row" style="gap:10px">' +
@@ -6603,6 +6603,341 @@ document.addEventListener('keydown', function(e){
 /* ===== [分页与书签增强] 结束 ===== */
 
 setTimeout(function(){ try{ kindleAutoScan(false); }catch(e){} }, 1800);
+/* ===== [每日一句] 点一下弹窗：换一句 / 跳转原文 =====
+   替换 V2 原来的「从列表里挑一句」：不再让用户挑，改成随机抽。
+   只重绑定 openDailyPicker（首页卡片本来就调它），其余是独立命名的新函数。 */
+
+/* 全局池：句子库 + 所有书的摘录（没摘录就用规则引擎抽几句），比原来只看当前书更丰富 */
+function rfDailyPoolAll() {
+  var pool = [];
+  (state.customSentences || []).forEach(function (t) {
+    pool.push({ text: t, from: '句子库', bookId: null });
+  });
+  (state.books || []).forEach(function (b) {
+    var list = (b.quotes && b.quotes.length) ? b.quotes.map(function (q) { return q.text; }) : scanQuotes(b.text || '', 8);
+    list.forEach(function (t) {
+      if (!t) return;
+      pool.push({ text: t, from: b.title, bookId: b.id });
+    });
+  });
+  if (!pool.length) pool.push({ text: '今天，也要慢慢读几页。', from: 'ReadFlow', bookId: null });
+  /* 去重（同文不同源只留第一条） */
+  var seen = {}, out = [];
+  pool.forEach(function (x) {
+    var key = String(x.text).replace(/\s+/g, ' ').trim();
+    if (!key || seen[key]) return;
+    seen[key] = 1;
+    out.push(x);
+  });
+  return out;
+}
+
+/* 这句在书里的原文位置（找不到就返回 null） */
+function rfFindSource(text) {
+  var needle = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!needle) return null;
+  var books = state.books || [];
+  for (var i = 0; i < books.length; i++) {
+    var b = books[i];
+    for (var c = 0; c < b.chapters.length; c++) {
+      var body = String(b.chapters[c].body || '').replace(/\s+/g, ' ');
+      if (body.indexOf(needle) >= 0) return { bookId: b.id, chapter: c, title: b.title };
+    }
+  }
+  return null;
+}
+
+/* 弹窗 */
+function rfDailySheet() {
+  var cur = getDailyQuote();
+  var src = rfFindSource(cur.text);
+  var poolSize = rfDailyPoolAll().length;
+  openSheet('<div class="sheet-head"><h3>每日一句</h3><button class="sheet-close" onclick="closeSheet()">×</button></div>' +
+    '<div class="daily-card" style="margin-bottom:14px"><div class="tag">TODAY · ' + esc(todayKey()) + '</div>' +
+    '<div class="q">“' + esc(cur.text) + '”</div><div class="src">—— ' + esc(cur.from) + '</div></div>' +
+    '<div class="row" style="gap:8px;margin-bottom:8px">' +
+    '<button class="btn" style="flex:1" onclick="rfDailyNext()">🎲 换一句</button>' +
+    '<button class="btn ghost" style="flex:1" ' + (src ? '' : 'disabled') +
+    ' onclick="rfDailyJump()">跳转原文</button></div>' +
+    '<div class="muted" style="font-size:calc(11px * var(--fs));line-height:1.9">' +
+    (src ? '「跳转原文」会打开《' + esc(cut(src.title, 14)) + '》第 ' + (src.chapter + 1) + ' 章并定位到这句。'
+      : '这句来自句子库，书里没有对应原文，所以「跳转原文」不可用。') +
+    '<br>「换一句」从 ' + poolSize + ' 句里随机抽（句子库 + 所有书的摘录）。</div>' +
+    '<button class="btn plain" style="width:100%;margin-top:14px" onclick="openSentenceLibrary()">管理句子库</button>');
+}
+
+/* 随机换一句（不会连续抽到同一句） */
+function rfDailyNext() {
+  var pool = rfDailyPoolAll();
+  var cur = getDailyQuote();
+  if (pool.length <= 1) { flash('句子库里只有一句，先去添加几句吧'); return; }
+  var candidates = pool.filter(function (x) { return String(x.text) !== String(cur.text); });
+  if (!candidates.length) candidates = pool;
+  var pick = candidates[Math.floor(Math.random() * candidates.length)];
+  state.dailyPick = { date: todayKey(), text: pick.text, from: pick.from };
+  saveState();
+  render(true);      /* 刷新首页那张卡 */
+  rfDailySheet();    /* 弹窗同步显示新句子 */
+  flash('换了一句');
+}
+
+/* 跳到原文并定位 */
+function rfDailyJump() {
+  var cur = getDailyQuote();
+  var src = rfFindSource(cur.text);
+  if (!src) { flash('这句没有原文可跳'); return; }
+  var b = null;
+  for (var i = 0; i < state.books.length; i++) { if (state.books[i].id === src.bookId) { b = state.books[i]; break; } }
+  if (!b) return;
+  closeSheet();
+  state.activeBookId = b.id;
+  state.view = 'read';
+  b.progress.chapter = src.chapter;
+  b.progress.percent = (src.chapter + 1) / b.chapters.length;
+  if (typeof rfCurrentKey !== 'undefined') rfCurrentKey = '';
+  saveState();
+  render();
+  var app = document.getElementById('app');
+  if (app) app.scrollTop = 0;
+  setTimeout(function () { if (typeof pulseText === 'function') pulseText(cur.text); }, 220);
+}
+
+/* 覆盖原来的「挑一句」列表 */
+openDailyPicker = function () { rfDailySheet(); };
+/* ===== [每日一句] 结束 ===== */
+
+/* ===== [新手引导] 聚光灯式新手教程 =====
+   整页压暗、在目标上挖一个洞、旁边浮出说明气泡，逐步引导用户去点。
+   - 只重绑定 tourCard()（首页那张卡片），其余为独立命名的新函数；
+   - 不改任何已有函数体，补丁整块追加在脚本块末尾。 */
+
+var rfTourSteps = [
+  {
+    sel: '.daily-card',
+    title: '每日一句',
+    text: '点这张卡片：可以随机换一句，也能直接跳到这句话出自的章节。'
+  },
+  {
+    sel: '.book-grid .book-card',
+    fallback: '.tab[data-view="shelf"]',
+    title: '接着上次读',
+    text: '点书封直接进入阅读，进度、书签、上次读到的位置都会记住。'
+  },
+  {
+    sel: '.tab[data-view="shelf"]',
+    title: '书架',
+    text: '「导入书籍」可以粘贴正文、选 txt / md，也能加载样书；「第三端导入」收 Kindle、微信读书的笔记。'
+  },
+  {
+    sel: '.tab[data-view="stats"]',
+    title: '统计',
+    text: '读了多少、摘录多少、这一周读没读，都在这一页看得到。'
+  },
+  {
+    sel: '.tab[data-view="profile"]',
+    title: '我的',
+    text: '数据备份、云端同步、账号相关都放这里。'
+  },
+  {
+    sel: '.tab[data-view="settings"]',
+    title: '设置',
+    text: '主题色、字号、字体粗细，随时按自己的眼睛调。'
+  }
+];
+
+var rfTourState = { index: 0, running: false, nodes: [] };
+
+function rfTourDone() {
+  try { localStorage.setItem('readflow_tour_done', '1'); } catch (e) { /* 忽略 */ }
+}
+
+function rfTourIsDone() {
+  try { return localStorage.getItem('readflow_tour_done') === '1'; } catch (e) { return false; }
+}
+
+function rfTourClear() {
+  rfTourState.nodes.forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
+  rfTourState.nodes = [];
+}
+
+function rfTourResolve(step) {
+  var el = document.querySelector(step.sel);
+  if (!el && step.fallback) el = document.querySelector(step.fallback);
+  return el;
+}
+
+function rfTourStart(force) {
+  if (!force && rfTourIsDone()) return;
+  if (document.getElementById('intro')) { setTimeout(function () { rfTourStart(force); }, 600); return; }
+  rfTourState.index = 0;
+  rfTourState.running = true;
+  rfTourShow();
+}
+
+function rfTourEnd() {
+  rfTourState.running = false;
+  rfTourClear();
+  rfTourDone();
+}
+
+function rfTourShow() {
+  rfTourClear();
+  var step = rfTourSteps[rfTourState.index];
+  if (!step) { rfTourEnd(); return; }
+  var el = rfTourResolve(step);
+  if (!el) { rfTourState.index++; rfTourShow(); return; }
+
+  try { el.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { el.scrollIntoView(); }
+
+  var r = el.getBoundingClientRect();
+  var pad = 6;
+  var hole = {
+    left: Math.max(0, r.left - pad),
+    top: Math.max(0, r.top - pad),
+    width: Math.min(window.innerWidth, r.width + pad * 2),
+    height: Math.min(window.innerHeight, r.height + pad * 2)
+  };
+  var vw = window.innerWidth, vh = window.innerHeight;
+  var gap = 12;
+  rfTourState.busy = Date.now();   /* 自己触发滚动时不要重绘，否则会死循环 */
+
+  var root = document.createElement('div');
+  root.id = 'rfTour';
+  root.style.cssText = 'position:fixed;inset:0;z-index:9998;pointer-events:none';
+
+  function block(x, y, w, h) {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:' + x + 'px;top:' + y + 'px;width:' + Math.max(0, w) + 'px;height:' + Math.max(0, h) + 'px;' +
+      'background:rgba(12,15,18,.62);pointer-events:auto';
+    root.appendChild(d);
+  }
+  block(0, 0, vw, hole.top);
+  block(0, hole.top + hole.height, vw, vh - hole.top - hole.height);
+  block(0, hole.top, hole.left, hole.height);
+  block(hole.left + hole.width, hole.top, vw - hole.left - hole.width, hole.height);
+
+  var ring = document.createElement('div');
+  ring.style.cssText = 'position:fixed;left:' + hole.left + 'px;top:' + hole.top + 'px;width:' + hole.width + 'px;height:' + hole.height + 'px;' +
+    'border:2px solid rgba(255,255,255,.92);border-radius:14px;box-shadow:0 0 0 4px rgba(47,109,79,.35),0 0 24px rgba(0,0,0,.35);' +
+    'pointer-events:none;transition:all .18s ease';
+  root.appendChild(ring);
+
+  /* 气泡位置：左边栏的目标放右侧、右下角的目标放上方，中间的目标放下方 */
+  var tipW = Math.min(320, vw - 24);
+  var tip = document.createElement('div');
+  tip.className = 'rf-tour-tip';
+  var sideLeft = hole.left + hole.width < vw * 0.42;
+  var sideRight = hole.left > vw * 0.6;
+  var placeBelow = hole.top + hole.height + gap + 170 < vh;
+  var tipLeft, tipTop;
+  var tipH = 172;
+  if (sideLeft) {
+    tipLeft = hole.left + hole.width + gap;
+    tipTop = Math.min(Math.max(12, hole.top + hole.height / 2 - tipH / 2), vh - tipH - 12);
+  } else if (sideRight) {
+    tipLeft = hole.left - tipW - gap;
+    tipTop = Math.min(Math.max(12, hole.top + hole.height / 2 - tipH / 2), vh - tipH - 12);
+  } else {
+    tipLeft = hole.left + hole.width / 2 - tipW / 2;
+    tipTop = placeBelow ? hole.top + hole.height + gap : Math.max(12, hole.top - gap - tipH);
+  }
+  tipLeft = Math.min(Math.max(12, tipLeft), vw - tipW - 12);
+  tipTop = Math.min(Math.max(12, tipTop), vh - tipH - 12);
+  tip.style.cssText = 'position:fixed;left:' + tipLeft + 'px;top:' + tipTop + 'px;width:' + tipW + 'px;' +
+    'background:var(--card,#fff);color:var(--ink,#222);border-radius:14px;padding:14px 16px 12px;' +
+    'box-shadow:0 18px 44px rgba(0,0,0,.32);pointer-events:auto;font-size:calc(12.5px * var(--fs,1));line-height:1.75';
+  tip.innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+    '<span style="font-size:calc(10px * var(--fs,1));letter-spacing:1.5px;color:var(--sub,#8a8279);font-weight:700">' +
+    '新手引导 ' + (rfTourState.index + 1) + ' / ' + rfTourSteps.length + '</span>' +
+    '<button type="button" class="rf-tour-x" style="border:0;background:transparent;color:var(--sub,#8a8279);font-size:16px;line-height:1;cursor:pointer;padding:0 2px">×</button></div>' +
+    '<div style="font-weight:800;font-size:calc(14px * var(--fs,1));margin-bottom:4px">' + esc(step.title) + '</div>' +
+    '<div style="color:var(--sub,#6b655c)">' + esc(step.text) + '</div>' +
+    '<div style="display:flex;gap:8px;margin-top:12px">' +
+    '<button type="button" class="rf-tour-skip" style="flex:1;border:0;background:var(--accent-soft,#e3efe7);color:var(--accent,#2f6d4f);font-family:inherit;font-size:calc(12px * var(--fs,1));font-weight:700;padding:8px 10px;border-radius:9px;cursor:pointer">跳过</button>' +
+    '<button type="button" class="rf-tour-next" style="flex:1.4;border:0;background:var(--accent,#2f6d4f);color:#fff;font-family:inherit;font-size:calc(12px * var(--fs,1));font-weight:700;padding:8px 10px;border-radius:9px;cursor:pointer">' +
+    (rfTourState.index === rfTourSteps.length - 1 ? '完成' : '下一步') + '</button></div>';
+  root.appendChild(tip);
+
+  document.body.appendChild(root);
+  rfTourState.nodes.push(root);
+
+  tip.querySelector('.rf-tour-x').onclick = rfTourEnd;
+  tip.querySelector('.rf-tour-skip').onclick = rfTourEnd;
+  tip.querySelector('.rf-tour-next').onclick = function () {
+    if (rfTourState.index >= rfTourSteps.length - 1) { rfTourEnd(); return; }
+    rfTourState.index++;
+    rfTourShow();
+  };
+
+  /* 目标本身也能点（点完自动进下一步），这是「引导用户去按」的关键 */
+  var advance = function (e) {
+    if (!rfTourState.running) return;
+    rfTourState.index++;
+    setTimeout(rfTourShow, 220);
+  };
+  el.addEventListener('click', advance, { once: true });
+}
+
+/* 窗口变化 / 页面滚动时重新定位（简单处理：重绘当前步） */
+var rfTourResizeTimer = null;
+function rfTourOnResize() {
+  if (!rfTourState.running) return;
+  if (Date.now() - (rfTourState.busy || 0) < 600) return;   /* 忽略自己引起的滚动 */
+  clearTimeout(rfTourResizeTimer);
+  rfTourResizeTimer = setTimeout(function () { if (rfTourState.running) rfTourShow(); }, 150);
+}
+window.addEventListener('resize', rfTourOnResize);
+window.addEventListener('scroll', rfTourOnResize, true);
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && rfTourState.running) rfTourEnd();
+});
+
+/* 首页那张「新手教程」卡片：改成启动引导的入口 */
+tourCard = function () {
+  return '<div class="card" style="padding:14px 16px;margin:0 0 12px;border-color:#cfe0f5;background:#f3f8ff">' +
+    '<div class="between" style="gap:8px">' +
+    '<div><div style="font-weight:700;font-size:calc(13.5px * var(--fs))">👋 新手教程</div>' +
+    '<div class="muted" style="font-size:calc(11.5px * var(--fs));margin-top:3px">30 秒走一遍主要功能，边看边点</div></div>' +
+    '<button class="btn small" onclick="rfTourStart(true)">开始引导</button></div>' +
+    '<button class="btn small plain" style="width:100%;margin-top:9px" onclick="dismissTour()">不再显示</button></div>';
+};
+
+/* 设置页的「重置新手教程」也要让引导重新可用 */
+var rfBaseResetTour = resetTour;
+resetTour = function () {
+  try { localStorage.removeItem('readflow_tour_done'); } catch (e) { /* 忽略 */ }
+  return rfBaseResetTour.apply(this, arguments);
+};
+
+/* 顺手补一个 main 里只被调用、没有定义的函数：
+   「加载几本样书」按钮会调 addSampleBooks()，但全文件没有它的实现，点了会抛 ReferenceError。 */
+if (typeof addSampleBooks !== 'function') {
+  addSampleBooks = function () {
+    if (typeof demoBook !== 'function') { flash('样书暂不可用'); return; }
+    var sample = demoBook();
+    if (state.books.some(function (b) { return b.title === sample.title; })) {
+      flash('样书已经在书架上了');
+      if (typeof setView === 'function') setView('shelf');
+      return;
+    }
+    sample.id = 'sample-' + Date.now().toString(36);
+    sample.status = 'reading';
+    state.books.push(normalizeBook(sample));
+    saveState();
+    render(true);
+    flash('已加入一本样书');
+    if (typeof setView === 'function' && state.view !== 'shelf' && state.view !== 'home') setView('shelf');
+  };
+}
+
+/* 启动：首次访问自动走一遍（等开场动画结束） */
+setTimeout(function () {
+  if (state && state.view === 'home') render(true);
+  if (!rfTourIsDone()) rfTourStart(false);
+}, 900);
+/* ===== [新手引导] 结束 ===== */
+
 </script>
 </body>
 </html>
