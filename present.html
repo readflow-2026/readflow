@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReadFlow · 答辩演示</title>
+<style>
+  :root{
+    --bg:#f7f4ec; --card:#fffdf6; --ink:#2b2a26; --sub:#8d8677;
+    --line:#e6dcc6; --accent:#2f6d4f; --accent2:#c9821f; --soft:#eef3ee;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  #stage{position:fixed;inset:0;display:grid;place-items:center}
+
+  /* 顶部进度 + 底部提示 */
+  #bar{position:fixed;top:0;left:0;right:0;height:3px;background:var(--line);z-index:50}
+  #bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .35s linear}
+  #hud{position:fixed;left:22px;bottom:18px;font-size:12px;color:var(--sub);z-index:50;letter-spacing:.5px}
+  #hud b{color:var(--accent);font-weight:600}
+  #hint{position:fixed;right:22px;bottom:18px;font-size:12px;color:var(--sub);z-index:50}
+  #hint kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;font-size:11px;background:var(--card)}
+
+  /* 场景 */
+  .scene{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;padding:6vh 7vw;
+    opacity:0;visibility:hidden;transform:translateY(14px);
+    transition:opacity .55s ease,transform .55s ease,visibility .55s;
+  }
+  .scene.on{opacity:1;visibility:visible;transform:none}
+
+  .kicker{font-size:12px;letter-spacing:6px;color:var(--accent);text-transform:uppercase;margin-bottom:14px;opacity:.9}
+  h1{font-size:clamp(34px,6vw,72px);line-height:1.12;letter-spacing:1px;font-weight:700}
+  h2{font-size:clamp(26px,3.6vw,44px);line-height:1.25;font-weight:700}
+  .lede{margin-top:20px;font-size:clamp(15px,1.5vw,19px);color:var(--sub);line-height:1.9;max-width:44em;text-align:center}
+  .accent{color:var(--accent)}
+  .gold{color:var(--accent2)}
+
+  /* 元素依次出现 */
+  .seq>*{opacity:0;transform:translateY(16px);transition:opacity .5s ease,transform .5s cubic-bezier(.2,.9,.2,1)}
+  .scene.on .seq>*{opacity:1;transform:none}
+  .seq>*:nth-child(1){transition-delay:.15s}
+  .seq>*:nth-child(2){transition-delay:.32s}
+  .seq>*:nth-child(3){transition-delay:.49s}
+  .seq>*:nth-child(4){transition-delay:.66s}
+  .seq>*:nth-child(5){transition-delay:.83s}
+  .seq>*:nth-child(6){transition-delay:1s}
+  .seq>*:nth-child(7){transition-delay:1.17s}
+  .seq>*:nth-child(8){transition-delay:1.34s}
+
+  /* 封面 */
+  .feather{font-size:clamp(48px,7vw,84px);line-height:1}
+  .brand{font-size:clamp(40px,7.5vw,86px);font-weight:800;letter-spacing:3px;margin-top:10px}
+  .brand small{display:block;font-size:13px;letter-spacing:12px;color:var(--sub);font-weight:400;margin-top:14px}
+
+  /* 卡片 */
+  .cards{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-top:38px}
+  .card{
+    width:min(210px,22vw);background:var(--card);border:1px solid var(--line);
+    border-radius:16px;padding:22px 18px;text-align:center;
+    box-shadow:0 10px 26px rgba(80,70,40,.06);
+  }
+  .card .ico{font-size:28px}
+  .card b{display:block;margin-top:10px;font-size:15px}
+  .card span{display:block;margin-top:6px;font-size:12px;color:var(--sub);line-height:1.7}
+
+  /* 汇聚箭头 */
+  .flow{display:flex;align-items:center;gap:clamp(10px,2vw,26px);margin-top:34px;flex-wrap:wrap;justify-content:center}
+  .node{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;text-align:center;min-width:120px}
+  .node b{font-size:14px;display:block}
+  .node span{font-size:11px;color:var(--sub)}
+  .arrow{font-size:22px;color:var(--accent2);animation:nudge 1.6s ease-in-out infinite}
+  @keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(6px)}}
+
+  /* 能力清单 */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:34px;width:min(1000px,92vw)}
+  .pill{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;gap:12px;align-items:flex-start}
+  .pill .ico{font-size:20px;line-height:1.2}
+  .pill b{display:block;font-size:14px}
+  .pill span{display:block;font-size:12px;color:var(--sub);margin-top:4px;line-height:1.6}
+
+  /* 划线演示 */
+  .quote-demo{width:min(860px,90vw);margin-top:34px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:34px 36px;box-shadow:0 14px 34px rgba(80,70,40,.07)}
+  .quote-demo p{font-size:clamp(17px,1.9vw,22px);line-height:2;text-align:left}
+  .hl{position:relative;background:linear-gradient(transparent 58%,#ffe9a8 58%);padding:0 2px}
+  .scene.on .hl{animation:hl 1s .9s both}
+  @keyframes hl{from{background-size:0% 100%}to{background-size:100% 100%}}
+  .thought{display:flex;gap:12px;align-items:flex-start;margin-top:22px;border-top:1px dashed var(--line);padding-top:20px;opacity:0;transform:translateY(8px)}
+  .scene.on .thought{opacity:1;transform:none;transition:.5s 1.5s}
+  .thought .badge{background:var(--soft);color:var(--accent);border-radius:999px;font-size:11px;padding:4px 10px;white-space:nowrap}
+  .thought span.save{font-size:13px;color:var(--sub)}
+
+  /* 工作台 */
+  .desk{display:flex;gap:18px;margin-top:34px;width:min(980px,92vw);align-items:stretch}
+  .pane{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;flex:1;min-height:230px;text-align:left}
+  .pane h3{font-size:12px;letter-spacing:3px;color:var(--sub);font-weight:500;margin-bottom:14px}
+  .pane .line{height:9px;border-radius:5px;background:#eee7d6;margin:9px 0}
+  .pane .line.w60{width:60%}.pane .line.w80{width:80%}.pane .line.w40{width:40%}
+  .mat{background:#f4f8f3;border:1px solid #d9e6d9;border-radius:10px;padding:10px 12px;font-size:12px;color:#3d5a45;margin-bottom:9px}
+  .mat.fly{animation:fly 1.2s 1.2s both}
+  @keyframes fly{0%{transform:translate(0,0);opacity:1}55%{transform:translate(-190px,26px) scale(.96);opacity:.95}100%{transform:translate(-190px,26px) scale(.9);opacity:0}}
+
+  /* 数字 */
+  .stats{display:flex;gap:clamp(18px,4vw,60px);margin-top:40px;flex-wrap:wrap;justify-content:center}
+  .stat{text-align:center}
+  .stat b{display:block;font-size:clamp(34px,5vw,58px);font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+  .stat span{display:block;margin-top:8px;font-size:12px;color:var(--sub);letter-spacing:1px}
+
+  /* 流程 */
+  .steps{display:flex;gap:clamp(8px,1.6vw,18px);margin-top:36px;flex-wrap:wrap;justify-content:center;align-items:center}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:13px;white-space:nowrap}
+  .sep{color:var(--accent2);font-size:18px}
+
+  /* 结尾 */
+  .end-line{margin-top:26px;font-size:clamp(14px,1.6vw,18px);color:var(--sub);letter-spacing:1px}
+  .url{margin-top:18px;font-family:ui-monospace,Consolas,monospace;font-size:clamp(13px,1.5vw,17px);color:var(--accent);border-bottom:1px dashed var(--accent);padding-bottom:2px}
+
+  @media (max-width:760px){
+    .desk{flex-direction:column}
+    .card{width:44vw}
+    #hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="bar"><i></i></div>
+<div id="stage">
+
+  <!-- 1 封面 -->
+  <section class="scene" data-dur="7">
+    <div class="seq">
+      <div class="feather">🪶</div>
+      <div class="brand">ReadFlow<small>阅 读 流</small></div>
+      <p class="lede">把读过的书，变成写得出的东西。<br>电子书 · 笔记 · 摘录 · 写作，收在一个单文件里。</p>
+    </div>
+  </section>
+
+  <!-- 2 痛点 -->
+  <section class="scene" data-dur="10">
+    <div class="kicker">问题</div>
+    <h2>读了很多，写的时候<span class="gold">找不到</span></h2>
+    <p class="lede">笔记散在四个地方，每找一次都要重新翻一遍。</p>
+    <div class="cards seq">
+      <div class="card"><div class="ico">📖</div><b>Kindle</b><span>My Clippings.txt<br>位置号、日期混在一起</span></div>
+      <div class="card"><div class="ico">💬</div><b>微信读书</b><span>导出是一大段文本<br>章节和想法粘成一片</span></div>
+      <div class="card"><div class="ico">📄</div><b>PDF 批注</b><span>高亮在文件里<br>文件一关就忘了</span></div>
+      <div class="card"><div class="ico">📝</div><b>纸书</b><span>划在纸上<br>打字才能进电脑</span></div>
+    </div>
+  </section>
+
+  <!-- 3 方案 -->
+  <section class="scene" data-dur="10">
+    <div class="kicker">做法</div>
+    <h2>先建一个<span class="accent">收件箱</span>，再谈整理</h2>
+    <div class="flow seq">
+      <div class="node"><b>Kindle</b><span>直连读取</span></div>
+      <div class="node"><b>微信读书</b><span>模板解析</span></div>
+      <div class="node"><b>PDF / 文献</b><span>批注与引文</span></div>
+      <div class="arrow">→</div>
+      <div class="node" style="border-color:#bcd6c2;background:#f2f8f3"><b class="accent">收件箱</b><span>去重 · 按书分组</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>整理成书</b><span>摘录变书架</span></div>
+    </div>
+    <p class="lede">没有书也能先收笔记；之后随时点「整理成书」，笔记就变成一本可读、可导图、可统计的书。</p>
+  </section>
+
+  <!-- 4 能力 -->
+  <section class="scene" data-dur="11">
+    <div class="kicker">导入能力</div>
+    <h2>五种来源，一套解析</h2>
+    <div class="grid seq">
+      <div class="pill"><span class="ico">📚</span><div><b>EPUB 电子书</b><span>按内嵌目录自动拆章，带封面与插图</span></div></div>
+      <div class="pill"><span class="ico">📖</span><div><b>Kindle 笔记</b><span>插线后读 My Clippings，位置/日期/书签自动剥离</span></div></div>
+      <div class="pill"><span class="ico">💬</span><div><b>微信读书</b><span>◆ 章节、- 划线、想法合并回原句</span></div></div>
+      <div class="pill"><span class="ico">📄</span><div><b>PDF 批注</b><span>解析 Annots：高亮、下划线、便签</span></div></div>
+      <div class="pill"><span class="ico">🔬</span><div><b>文献引文</b><span>Zotero / RIS / BibTeX，带年份与 DOI</span></div></div>
+      <div class="pill"><span class="ico">🧩</span><div><b>通用兜底</b><span>txt / md / json / csv，UTF-8 与 GBK 自动识别</span></div></div>
+    </div>
+  </section>
+
+  <!-- 5 摘录 -->
+  <section class="scene" data-dur="11">
+    <div class="kicker">阅读时</div>
+    <h2>划线，就长成一条摘录</h2>
+    <div class="quote-demo">
+      <p>“<span class="hl">真正的阅读不是把字扫过去，而是让作者的观点在你的经验里扎根。</span>”</p>
+      <div class="thought">
+        <span class="badge">想法</span>
+        <span class="save">扎根要时间，所以这本书我读了三个晚上 —— 摘录自动带上书名、章节、日期。</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 工作台 -->
+  <section class="scene" data-dur="11">
+    <div class="kicker">写作时</div>
+    <h2>左边写，右边<span class="accent">取素材</span></h2>
+    <div class="desk">
+      <div class="pane">
+        <h3>正 文</h3>
+        <div class="line w80"></div>
+        <div class="line w60"></div>
+        <div class="line w80"></div>
+        <div class="line w40"></div>
+        <div class="line w60"></div>
+      </div>
+      <div class="pane" style="background:#f7faf7">
+        <h3>素 材 库</h3>
+        <div class="mat">“真正的阅读不是把字扫过去……”</div>
+        <div class="mat fly">“扎根需要时间，也需要一点点刻意地慢。”</div>
+        <div class="mat">“刷短视频三秒一个反馈，读一本好书要三十分钟。”</div>
+      </div>
+    </div>
+    <p class="lede">点一下，句子带着出处落进光标；停手 0.7 秒自动保存。</p>
+  </section>
+
+  <!-- 7 数字 -->
+  <section class="scene" data-dur="9">
+    <div class="kicker">工程数据</div>
+    <h2>一个文件，零依赖</h2>
+    <div class="stats seq">
+      <div class="stat"><b data-to="6600">0</b><span>行前端代码</span></div>
+      <div class="stat"><b data-to="0">0</b><span>运行时依赖</span></div>
+      <div class="stat"><b data-to="100">0</b><span>% 离线可用</span></div>
+      <div class="stat"><b data-to="5">0</b><span>种笔记格式</span></div>
+    </div>
+    <p class="lede">双击 index.html 就能用；云同步是可选能力，断网不影响阅读与写作。</p>
+  </section>
+
+  <!-- 8 协作 -->
+  <section class="scene" data-dur="11">
+    <div class="kicker">五个人怎么改一个文件</div>
+    <h2>分支预览 + PR 保护 + 自动出包</h2>
+    <div class="steps seq">
+      <div class="step">各开一条长期分支</div><div class="sep">→</div>
+      <div class="step">push 即生成预览页</div><div class="sep">→</div>
+      <div class="step">PR 里对比、评审</div><div class="sep">→</div>
+      <div class="step">合并到 main</div><div class="sep">→</div>
+      <div class="step">自动出 APK</div>
+    </div>
+    <p class="lede">提交被保护规则拦住、必须过一次评审；每个分支有自己的预览地址，手机上直接看效果。</p>
+  </section>
+
+  <!-- 9 结尾 -->
+  <section class="scene" data-dur="8">
+    <div class="seq">
+      <h1>读书笔记，<span class="accent">不再散落</span></h1>
+      <p class="end-line">ReadFlow · 课程项目 · 第十四周年终答辩</p>
+      <div class="url">readflow-2026.github.io/readflow</div>
+    </div>
+  </section>
+
+</div>
+<div id="hud"><b id="idx">1</b> / <span id="total">9</span></div>
+<div id="hint"><kbd>空格</kbd> 暂停 · <kbd>←</kbd><kbd>→</kbd> 切换 · <kbd>F</kbd> 全屏</div>
+
+<script>
+(function () {
+  const scenes = Array.from(document.querySelectorAll('.scene'));
+  const bar = document.querySelector('#bar i');
+  const idxEl = document.querySelector('#idx');
+  document.querySelector('#total').textContent = scenes.length;
+
+  let cur = -1;
+  let timer = null;
+  // ?manual 或 ?stop：不自动翻页，只用手动控制（答辩时按节奏讲）
+  const manual = /[?&](manual|stop)\b/.test(location.search);
+  let paused = manual;
+  let t0 = 0;
+  let remain = 0;
+
+  function durOf(i) {
+    return (parseFloat(scenes[i].dataset.dur) || 9) * 1000;
+  }
+
+  function countUp(el) {
+    const to = parseInt(el.dataset.to, 10) || 0;
+    if (!to) { el.textContent = '0'; return; }
+    const start = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / 1100);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(to * eased).toLocaleString('en-US');
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  function go(i) {
+    if (i < 0) i = 0;
+    if (i >= scenes.length) i = scenes.length - 1;
+    scenes.forEach((s, k) => s.classList.toggle('on', k === i));
+    cur = i;
+    idxEl.textContent = i + 1;
+    bar.style.width = ((i + 1) / scenes.length * 100) + '%';
+    scenes[i].querySelectorAll('[data-to]').forEach((el) => {
+      el.textContent = '0';
+      setTimeout(() => countUp(el), 260);
+    });
+    if (!paused) schedule(durOf(i));
+  }
+
+  function schedule(ms) {
+    clearTimeout(timer);
+    t0 = Date.now();
+    remain = ms;
+    timer = setTimeout(() => go(cur + 1), ms);
+  }
+
+  function togglePause() {
+    paused = !paused;
+    if (paused) {
+      clearTimeout(timer);
+      remain = Math.max(300, remain - (Date.now() - t0));
+      document.querySelector('#hint').style.opacity = '.45';
+    } else {
+      document.querySelector('#hint').style.opacity = '';
+      schedule(remain);
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+    else if (e.key === 'ArrowRight') { clearTimeout(timer); go(cur + 1); }
+    else if (e.key === 'ArrowLeft') { clearTimeout(timer); go(cur - 1); }
+    else if (e.key === 'f' || e.key === 'F') {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(() => {});
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#hint')) return;
+    clearTimeout(timer);
+    go(cur + 1);
+  });
+
+  go(0);
+})();
+</script>
+</body>
+</html>
