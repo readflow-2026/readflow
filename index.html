@@ -1522,7 +1522,7 @@ async function startAiIndex(bookId){
     }
     b.ai.progress.done = i + 1;
     saveState();
-    if(state.view === 'read') render(true);
+    if(state.view === 'read' || state.view === 'shelf') render(true);
   }
   const got = Object.keys(b.ai.quotes || {}).length;
   b.ai.status = got ? 'done' : 'failed';
@@ -2469,12 +2469,19 @@ function shelfCardsMarkup(){
     const sub = isNote
       ? '笔记 · ' + (b.category === 'essay' ? '随笔' : '摘录') + (b.sourceBookId ? ' · 源自原著' : '')
       : esc(b.author || '未知作者') + ' · ' + esc(b.genre || '未分类') + ' · ' + b.chapters.length + ' 章';
+    const aiBadge = (function(){
+      if(!b.ai) return '';
+      const n = Object.keys(b.ai.quotes || {}).length;
+      if(b.ai.status === 'running') return ' · ✨识别中 ' + ((b.ai.progress && b.ai.progress.done) || 0) + '/' + b.chapters.length;
+      if(n) return ' · ✨' + n + '章AI';
+      return '';
+    })();
     return '<div class="book-card" onclick="openBook(\'' + b.id + '\')">' +
       bookCoverMarkup(b) +
       '<div class="info"><div class="t">' + esc(b.title) + '</div>' +
       '<div class="by">' + sub + '</div>' +
       '<div class="bar"><i style="width:' + Math.max(2, pct) + '%"></i></div>' +
-      '<div class="meta"><span>' + statusPill(b.status) + '</span><span>' + pct + '% · ' + b.quotes.length + ' 条摘录</span></div>' +
+      '<div class="meta"><span>' + statusPill(b.status) + '</span><span>' + pct + '% · ' + b.quotes.length + ' 条摘录' + aiBadge + '</span></div>' +
       '</div>' + (isNote ? '' : '<button class="more" style="right:32px;font-size:calc(11px * var(--fs))" title="写整本书的随笔" onclick="event.stopPropagation();newLinkedEssay(\'' + b.id + '\')">✍</button>') +
       '<button class="more" title="书籍操作" onclick="event.stopPropagation();openBookMenu(\'' + b.id + '\')">···</button></div>';
   }).join('');
